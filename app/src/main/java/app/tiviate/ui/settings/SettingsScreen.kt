@@ -2613,6 +2613,7 @@ private fun AppearanceSection() {
         } else {
             ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
         }
+        val isPhone = LocalFormFactor.current == FormFactor.PHONE
         var pickBackground by remember { mutableStateOf(false) }
         if (pickBackground) {
             app.tiviate.ui.player.ChoiceDialog(
@@ -2628,7 +2629,7 @@ private fun AppearanceSection() {
             )
         }
         ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") {
-            if (LocalFormFactor.current == FormFactor.PHONE) pickBackground = true
+            if (isPhone) pickBackground = true
             else update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) }
         }
         ValueRow(t("Font size"), settings.fontSize.label, "setting_font_size") { update { it.copy(fontSize = app.tiviate.data.FontSize.entries.after(it.fontSize)) } }
@@ -2662,7 +2663,7 @@ private fun AppearanceSection() {
             t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
             "setting_nav_bar_mode",
         ) {
-            if (LocalFormFactor.current == FormFactor.PHONE) pickNavMode = true
+            if (isPhone) pickNavMode = true
             else app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
         }
         ToggleRow(
