@@ -83,31 +83,30 @@ object PhoneHomeView {
 }
 
 /**
- * Live, Guide, Search and Settings, as a floating frosted-glass capsule at the bottom of the phone screens
- * (inspired by Morphe's GlassCapsuleDrawable: translucent smoked fill, top specular highlight, crisp hairline rim,
- * and a soft translucent pill indicator behind the active icon).
+ * Live, TV guide, Movies, Series, Search and Settings in a floating frosted-glass capsule at the bottom
+ * of phone screens, keeping TVphile's original icons with Nuvio Mobile's pill styling.
  */
 @Composable
 fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val nav = LocalNavigator.current
     val glassFill = remember {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF3C3E44).copy(alpha = 0.72f), Color(0xFF1C1E22).copy(alpha = 0.78f)),
+            listOf(Color(0xFF28282C).copy(alpha = 0.76f), Color(0xFF141416).copy(alpha = 0.82f)),
         )
     }
     val glassRim = remember {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f)),
+            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)),
         )
     }
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp).testTag("phone_bottom_bar"),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("phone_bottom_bar"),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(58.dp)
+                .height(62.dp)
                 .background(glassFill, CircleShape)
                 .border(1.dp, glassRim, CircleShape)
                 .padding(4.dp),
@@ -161,11 +160,12 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     }
 }
 
-// Icon-only floating capsule items matching the Morphe frosted glass nav bar; contentDescription preserves accessibility.
+// Nuvio Mobile pill item: soft neutral white active pill with TVphile's original icon and compact single-line label.
 @Composable
 private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val activeBg = if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent
+    val activeBg = if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent
     val activeBorder = if (selected) Modifier.border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape) else Modifier
+    val tint = if (selected) Color.White else Color.White.copy(alpha = 0.68f)
     FocusSurface(
         onClick = onClick,
         modifier = Modifier.weight(1f).fillMaxHeight().then(activeBorder).testTag(tag),
@@ -173,12 +173,17 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
         shape = CircleShape,
         scale = 1f,
     ) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(23.dp),
+        Column(
+            Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Text(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(color = tint, fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
             )
         }
     }
