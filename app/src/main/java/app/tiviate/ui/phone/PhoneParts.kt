@@ -82,67 +82,104 @@ object PhoneHomeView {
     }
 }
 
-/** Live, Guide, Search and Settings, at the bottom of the phone screens. [onHome]: on the Live screen, Live and TV guide only switch what is below the video. */
+/**
+ * Live, Guide, Search and Settings, as a floating frosted-glass capsule at the bottom of the phone screens
+ * (inspired by Morphe's GlassCapsuleDrawable: translucent smoked fill, top specular highlight, crisp hairline rim,
+ * and a soft translucent pill indicator behind the active icon).
+ */
 @Composable
 fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val nav = LocalNavigator.current
-    Row(
-        Modifier.fillMaxWidth().background(Tokens.Surface).padding(horizontal = 8.dp, vertical = 6.dp).testTag("phone_bottom_bar"),
-        horizontalArrangement = Arrangement.SpaceAround,
+    val glassFill = remember {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color(0xFF3C3E44).copy(alpha = 0.72f), Color(0xFF1C1E22).copy(alpha = 0.78f)),
+        )
+    }
+    val glassRim = remember {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.10f)),
+        )
+    }
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp).testTag("phone_bottom_bar"),
+        contentAlignment = Alignment.Center,
     ) {
-        BarItem(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
-            PhoneHomeView.current = PhoneView.CHANNELS
-            if (!onHome) nav.replaceAll(Screen.Player)
-        }
-        // The guide opens below the video, which keeps playing; Settings → General → Show the TV guide off: no tab (discussion #42).
-        val graph = app.tiviate.ui.LocalGraph.current
-        val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
-        if (guideOn || selected == PhoneTab.GUIDE) {
-            BarItem(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide") {
-                PhoneHomeView.current = PhoneView.GUIDE
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .background(glassFill, CircleShape)
+                .border(1.dp, glassRim, CircleShape)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarItem(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
+                PhoneHomeView.current = PhoneView.CHANNELS
                 if (!onHome) nav.replaceAll(Screen.Player)
             }
-        }
-        // Movies & Series: Xtream accounts that have them.
-        val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
-        val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
-        if (library > 0 || selected == PhoneTab.LIBRARY) {
-            BarItem(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library") {
-                app.tiviate.ui.library.LibraryTab.series = false
-                if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+            // The guide opens below the video, which keeps playing; Settings → General → Show the TV guide off: no tab (discussion #42).
+            val graph = app.tiviate.ui.LocalGraph.current
+            val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
+            if (guideOn || selected == PhoneTab.GUIDE) {
+                BarItem(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide") {
+                    PhoneHomeView.current = PhoneView.GUIDE
+                    if (!onHome) nav.replaceAll(Screen.Player)
+                }
             }
-        }
-        // Series beside Movies (report #159, sofiane): the same Movies & Series screen, on its Series tab.
-        val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
-        if (series > 0 || selected == PhoneTab.SERIES) {
-            BarItem(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series") {
-                app.tiviate.ui.library.LibraryTab.series = true
-                if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+            // Movies & Series: Xtream accounts that have them.
+            val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
+            val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
+            if (library > 0 || selected == PhoneTab.LIBRARY) {
+                BarItem(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library") {
+                    app.tiviate.ui.library.LibraryTab.series = false
+                    if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+                }
             }
-        }
-        // GitHub #190 (trmdi), discussion #189: Ask Tiviate in the bar, as it answers about everything, not one channel.
-        val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
-        val kids by graph.profiles.kidsOn.collectAsState(initial = false)
-        if (aiOn && !kids) {
-            BarItem(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask") { nav.push(Screen.Assistant) }
-        }
-        // Tabs like the others (owner, 15 Dec: the bar stays on Search and Settings): lit there, and Back goes to Live.
-        BarItem(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search") {
-            if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
-        }
-        BarItem(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings") {
-            if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
+            // Series beside Movies (report #159, sofiane): the same Movies & Series screen, on its Series tab.
+            val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
+            if (series > 0 || selected == PhoneTab.SERIES) {
+                BarItem(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series") {
+                    app.tiviate.ui.library.LibraryTab.series = true
+                    if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+                }
+            }
+            // GitHub #190 (trmdi), discussion #189: Ask Tiviate in the bar, as it answers about everything, not one channel.
+            val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
+            val kids by graph.profiles.kidsOn.collectAsState(initial = false)
+            if (aiOn && !kids) {
+                BarItem(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask") { nav.push(Screen.Assistant) }
+            }
+            // Tabs like the others (owner, 15 Dec: the bar stays on Search and Settings): lit there, and Back goes to Live.
+            BarItem(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search") {
+                if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
+            }
+            BarItem(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings") {
+                if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
+            }
         }
     }
 }
 
-// Equal shares of the bar: six entries (with Series) still fit a narrow phone; a long label ends in "…".
+// Icon-only floating capsule items matching the Morphe frosted glass nav bar; contentDescription preserves accessibility.
 @Composable
 private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = Modifier.weight(1f).testTag(tag), container = Color.Transparent, shape = Tokens.SmallShape, scale = 1f) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = if (selected) Tokens.Cyan else Tokens.TextSecondary, modifier = Modifier.size(24.dp))
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = if (selected) Tokens.Cyan else Tokens.TextSecondary, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+    val activeBg = if (selected) Color.White.copy(alpha = 0.22f) else Color.Transparent
+    val activeBorder = if (selected) Modifier.border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape) else Modifier
+    FocusSurface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f).fillMaxHeight().then(activeBorder).testTag(tag),
+        container = activeBg,
+        shape = CircleShape,
+        scale = 1f,
+    ) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(23.dp),
+            )
         }
     }
 }

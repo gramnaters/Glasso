@@ -477,29 +477,69 @@ private fun SectionBadge(s: Section, lit: Boolean, size: androidx.compose.ui.uni
     ) { Icon(s.icon, contentDescription = null, tint = if (lit) Tokens.Background else Tokens.Cyan, modifier = Modifier.size(size * 0.56f)) }
 }
 
-/** Phones (design B): the sections as tiles, two a row, each with its current value or what it holds. */
+/** Phones: BitChord-style categorized grouped card list with monochrome white icons, inset dividers, and chevrons. */
 @Composable
 private fun SectionTiles(modifier: Modifier, header: @Composable () -> Unit = {}, results: (@Composable () -> Unit)? = null, onPick: (Section) -> Unit) {
     val graph = LocalGraph.current
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
-    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val groups = remember {
+        listOf(
+            null to listOf(Section.PROFILES, Section.SYNC, Section.GENERAL),
+            "SOURCES & GUIDE" to listOf(Section.PLAYLISTS, Section.GUIDE, Section.SPORTS),
+            "APPEARANCE & PLAYBACK" to listOf(Section.APPEARANCE, Section.PLAYER, Section.RECORDING, Section.REMOTE),
+            "SYSTEM & MORE" to listOf(Section.AI, Section.PARENTAL, Section.API_KEYS, Section.OTHER, Section.ABOUT),
+        )
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         header()
-        // Searching: the matching settings in place of the tiles (the box above keeps the keyboard).
+        // Searching: the matching settings in place of the groups (the box above keeps the keyboard).
         if (results == null) MoveBanner(compact = false, selected = false) { onPick(Section.MOVE) }
-        if (results != null) results() else Section.listed.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { s ->
-                    FocusSurface(onClick = { onPick(s) }, modifier = Modifier.weight(1f).height(104.dp).testTag(s.tag), shape = RoundedCornerShape(22.dp), scale = 1f) {
-                        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            SectionBadge(s, lit = s == Section.GENERAL, size = 36.dp)
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 15.5.sp, fontWeight = FontWeight.Bold))
-                                sectionSummary(s, settings)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = 12.sp)) }
+        if (results != null) {
+            results()
+        } else {
+            groups.forEach { (title, sections) ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (title != null) {
+                        Text(
+                            title,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            style = TextStyle(color = Tokens.TextSecondary.copy(alpha = 0.78f), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                        )
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212)),
+                    ) {
+                        sections.forEachIndexed { idx, s ->
+                            FocusSurface(
+                                onClick = { onPick(s) },
+                                modifier = Modifier.fillMaxWidth().testTag(s.tag),
+                                container = Color.Transparent,
+                                shape = RoundedCornerShape(0.dp),
+                                scale = 1f,
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                        Icon(s.icon, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(21.dp))
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Medium))
+                                        sectionSummary(s, settings)?.let {
+                                            Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color(0xFF8E8E93), fontSize = 12.5.sp))
+                                        }
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            if (idx < sections.lastIndex) {
+                                Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                             }
                         }
                     }
                 }
-                if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
     }

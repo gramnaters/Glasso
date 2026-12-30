@@ -58,6 +58,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".glasso"
+            resValue("string", "app_name", "Glasso Preview")
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
