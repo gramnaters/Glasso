@@ -38,7 +38,7 @@ import dev.chrisbanes.haze.hazeEffect
  * it and a soft shadow below.
  */
 private val GlassFill = Brush.verticalGradient(
-    listOf(Color(0xFF2C2D34).copy(alpha = 0.34f), Color(0xFF111216).copy(alpha = 0.46f)),
+    listOf(Color(0xFF2C2D34).copy(alpha = 0.30f), Color(0xFF111216).copy(alpha = 0.42f)),
 )
 private val GlassSheen = Brush.verticalGradient(
     listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
@@ -50,9 +50,17 @@ val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 /** Real GPU backdrop blur style mirroring Morphe's GlassBackdrop.java (vivid smoky frost). */
 val MorpheHazeStyle = HazeStyle(
     backgroundColor = Color(0xFF111216),
-    tints = listOf(HazeTint(Color(0xFF24252D).copy(alpha = 0.36f))),
+    tints = listOf(HazeTint(Color(0xFF24252D).copy(alpha = 0.30f))),
     blurRadius = 26.dp,
     noiseFactor = 0.04f,
+)
+
+/** The Home sheet blurs the list/page copy behind its translucent Morphe-style tint. */
+val MorphePanelHazeStyle = HazeStyle(
+    backgroundColor = Color(0xFF0B1018),
+    tints = listOf(HazeTint(Color(0xFF151922).copy(alpha = 0.20f))),
+    blurRadius = 30.dp,
+    noiseFactor = 0.05f,
 )
 
 /** Applies live Haze backdrop blur when [state] is non-null. */
@@ -62,13 +70,18 @@ fun Modifier.morpheHaze(state: HazeState?, style: HazeStyle = MorpheHazeStyle): 
 /** True inside a frosted sheet on phone, where guide rows and tiles turn translucent so the glass shows through. */
 val LocalGlassPanel = staticCompositionLocalOf { false }
 
-/** The bottom panel on phone Home (channels, guide, programmes): rounded top corners like Morphe's glass sheet. */
+/**
+ * The bottom panel on phone Home (channels, guide, programmes): Morphe's rounded glass sheet. Haze supplies
+ * the real GPU blur of the scrolling content/page copy; the gradient is only the smoked tint, kept translucent
+ * so the blur and rim read as glass instead of an opaque card.
+ */
 @Composable
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
+    val haze = LocalHazeState.current
     val fill = remember {
         Brush.verticalGradient(
-            listOf(Color(0xFF262730).copy(alpha = 0.62f), Color(0xFF0C0D11).copy(alpha = 0.84f)),
+            listOf(Color(0xFF2A3040).copy(alpha = 0.24f), Color(0xFF0B0E16).copy(alpha = 0.42f)),
         )
     }
     val sheen = remember {
@@ -80,11 +93,12 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     }
     val rim = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.04f)),
+            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f)),
         )
     }
     return this
         .clip(shape)
+        .morpheHaze(haze, MorphePanelHazeStyle)
         .background(fill, shape)
         .background(sheen, shape)
         .border(1.dp, rim, shape)
@@ -110,7 +124,7 @@ fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
     val shell = remember { CircleShape }
     val rimScale = if (glow) 1f else 0.55f
     return this
-        .shadow(10.dp, shell, clip = false, ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = Color.Black.copy(alpha = 0.55f))
+        .shadow(8.dp, shell, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f))
         .clip(shell)
         .drawBehind {
             val radius = size.height / 2f
@@ -134,7 +148,7 @@ fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
             val bevel = 1.dp.toPx()
             val bevelInset = rimWidth + bevel / 2f
             drawRoundRect(
-                color = Color.Black.copy(alpha = 0.32f * rimScale),
+                color = Color.Black.copy(alpha = 0.35f * rimScale),
                 topLeft = Offset(bevelInset, bevelInset),
                 size = Size(size.width - bevelInset * 2f, size.height - bevelInset * 2f),
                 cornerRadius = CornerRadius((radius - bevelInset).coerceAtLeast(0f), (radius - bevelInset).coerceAtLeast(0f)),
@@ -142,8 +156,8 @@ fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
             )
             // Rim lit from outside: brighter at the two rounded ends.
             val end = (radius / size.width).coerceAtMost(0.5f)
-            val rimBright = Color.White.copy(alpha = (if (glow) 0.46f else 0.24f) * rimScale)
-            val rimMiddle = Color.White.copy(alpha = (if (glow) 0.12f else 0.06f) * rimScale)
+            val rimBright = Color.White.copy(alpha = (if (glow) 0.50f else 0.28f) * rimScale)
+            val rimMiddle = Color.White.copy(alpha = (if (glow) 0.12f else 0.07f) * rimScale)
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     0f to rimBright,
@@ -163,8 +177,8 @@ fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = (if (glow) 0.30f else 0.16f) * rimScale),
-                        Color.White.copy(alpha = (if (glow) 0.06f else 0.03f) * rimScale),
+                        Color.White.copy(alpha = (if (glow) 0.30f else 0.17f) * rimScale),
+                        Color.White.copy(alpha = (if (glow) 0.06f else 0.035f) * rimScale),
                     ),
                     startY = 0f,
                     endY = size.height,

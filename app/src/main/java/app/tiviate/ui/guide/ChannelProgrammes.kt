@@ -1,5 +1,6 @@
 package app.tiviate.ui.guide
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,7 +90,15 @@ fun ChannelProgrammes(
             Text(t("No programme information"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             return@Box
         }
-        LazyColumn(state = state, modifier = Modifier.fillMaxSize(), userScrollEnabled = onClick != null, contentPadding = PaddingValues(vertical = 4.dp)) {
+        val haze = app.tiviate.ui.phone.LocalHazeState.current
+        LazyColumn(
+            state = state,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (haze != null) Modifier.hazeSource(haze) else Modifier),
+            userScrollEnabled = onClick != null,
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
             itemsIndexed(programmes, key = { _, p -> p.id }) { i, p ->
                 Column {
                     val day = dayLabel(p.startMs, now)

@@ -629,15 +629,23 @@ internal fun ChannelRow(
     // Phones and tablets (GitHub #145, trmdi): the playing row is tinted instead of outlined, other rows' progress is grey,
     // and a › at the end opens the programmes as the logo does.
     val touch = onLogoClick != null
+    // Inside the phone's Morphe glass sheet the active row uses Morphe's neutral white glass pill, not Tiviate blue.
+    val glass = app.tiviate.ui.phone.LocalGlassPanel.current
+    val activeText = if (isPlaying && glass) androidx.compose.ui.graphics.Color.White else Tokens.Cyan
+    val activeContainer = when {
+        isPlaying && touch && glass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.15f)
+        isPlaying && touch -> Tokens.Selected
+        else -> androidx.compose.ui.graphics.Color.Transparent
+    }
     FocusSurface(
         onClick = onClick, onLongClick = onLongClick,
         modifier = modifier.fillMaxWidth().height(64.dp).then(if (isPlaying && !touch) Modifier.border(1.5.dp, Tokens.LiveSoft, RoundedCornerShape(14.dp)) else Modifier),
-        container = if (isPlaying && touch) Tokens.Selected else androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(14.dp), scale = 1.02f,
+        container = activeContainer, shape = RoundedCornerShape(14.dp), scale = 1.02f,
     ) {
         if (channel == null) return@FocusSurface
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (showNumber) {
-                Text("${number ?: channel.number}", modifier = Modifier.width(40.dp), style = TextStyle(color = if (isPlaying) Tokens.Cyan else Tokens.TextSecondary, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
+                Text("${number ?: channel.number}", modifier = Modifier.width(40.dp), style = TextStyle(color = if (isPlaying) activeText else Tokens.TextSecondary, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
             }
             if (onLogoClick == null) {
                 ChannelLogo(channel, 48.dp)
@@ -654,7 +662,7 @@ internal fun ChannelRow(
                         modifier = Modifier.weight(1f, fill = false),
                         maxLines = if (app.tiviate.ui.theme.ThemeState.twoLineNames) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = if (isPlaying) Tokens.Cyan else Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold),
+                        style = TextStyle(color = if (isPlaying) activeText else Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold),
                     )
                     ArchiveMark(channel)
                     if (isPlaying) app.tiviate.ui.guide.PlayingBars("channel_playing")
@@ -662,7 +670,15 @@ internal fun ChannelRow(
                 val p = info?.now
                 if (p != null) {
                     Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
-                    ProgressLine(progressOf(p.startMs, p.stopMs, now), height = 2.dp, color = if (touch && !isPlaying) Tokens.TextSecondary.copy(alpha = 0.55f) else Tokens.Cyan)
+                    ProgressLine(
+                        progressOf(p.startMs, p.stopMs, now),
+                        height = 2.dp,
+                        color = when {
+                            touch && !isPlaying -> Tokens.TextSecondary.copy(alpha = 0.55f)
+                            isPlaying && glass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f)
+                            else -> Tokens.Cyan
+                        },
+                    )
                 }
             }
             if (onLogoClick != null) {

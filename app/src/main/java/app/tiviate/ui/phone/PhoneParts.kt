@@ -198,14 +198,18 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .clip(CircleShape)
                     .morpheHaze(hazeState)
                     .glassCapsule(glow)
-                    .padding(5.dp),
+                    .padding(vertical = 4.dp),
             ) {
                 val tabWidth = maxWidth / items.size.coerceAtLeast(1)
-                // Morphe's selected-tab pill: inset in the capsule, at most 96 dp wide, sliding with a decelerate ease.
-                val indicatorWidth = minOf(tabWidth, 96.dp)
+                // Morphe GlassCapsuleDrawable: 4 dp inset inside each tab, at most 96 dp wide, white 15%,
+                // sliding over 200 ms with a decelerate ease.
+                val indicatorWidth = (tabWidth - 8.dp).coerceAtMost(96.dp).coerceAtLeast(0.dp)
                 val indicatorX by androidx.compose.animation.core.animateDpAsState(
                     targetValue = tabWidth * activeIndex + (tabWidth - indicatorWidth) / 2,
-                    animationSpec = barSpring,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        200,
+                        easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                    ),
                     label = "navPillSlide",
                 )
                 Box(
@@ -213,8 +217,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                         .offset(x = indicatorX)
                         .width(indicatorWidth)
                         .fillMaxHeight()
-                        .background(Color.White.copy(alpha = 0.16f), CircleShape)
-                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
                 )
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->

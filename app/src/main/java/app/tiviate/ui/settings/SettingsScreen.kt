@@ -7,8 +7,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.first
 import app.tiviate.data.SyncProgress
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Router
@@ -208,6 +213,7 @@ fun SettingsScreen(playInSettings: Boolean) {
     // stopped drawing the background, so the video showed through Settings for a moment (Reddit, Cool_Preference4053).
     val current by graph.player.current.collectAsStateWithLifecycle()
     var videoRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val settingsHaze = remember { HazeState() }
     val withVideo = playInSettings && current != null
     // A row the search named that this device doesn't show: forgotten, so it can't take the focus later on.
     val target = SettingsMemory.target.value
@@ -363,7 +369,13 @@ private fun PhoneSettings() {
         )
     }
     Column(Modifier.fillMaxSize().testTag("settings_screen")) {
-    Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .hazeSource(settingsHaze)
+            .padding(horizontal = 16.dp),
+    ) {
         if (s == null) {
             // Remembered for the wide layout too, so turning the phone sideways keeps this section open.
             SectionTiles(
@@ -400,7 +412,11 @@ private fun PhoneSettings() {
     }
         // The tabs stay at the foot (owner, 15 Dec); out of the way while the keyboard is up (API keys, the guide's links).
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        if (!androidx.compose.foundation.layout.WindowInsets.isImeVisible) app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SETTINGS)
+        if (!androidx.compose.foundation.layout.WindowInsets.isImeVisible) {
+            androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.phone.LocalHazeState provides settingsHaze) {
+                app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SETTINGS)
+            }
+        }
     }
 }
 
@@ -1308,6 +1324,53 @@ internal fun ValueRow(label: String, value: String, tag: String, caption: String
                         Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * A [ValueRow] that opens a real dropdown of choices. The old rows cycled values on every tap, which made
+ * Background/Font size hard to compare; this keeps the same row layout and test tag while exposing all options.
+ */
+@Composable
+internal fun <T> DropdownValueRow(
+    label: String,
+    value: String,
+    tag: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    caption: String? = null,
+    swatch: androidx.compose.ui.graphics.Color? = null,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ValueRow(label, value, tag, caption, swatch) { expanded = true }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = Tokens.Raised,
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            optionLabel(option),
+                            color = if (isSelected) Tokens.Cyan else Tokens.Text,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                    leadingIcon = if (isSelected) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp)) }
+                    } else null,
+                )
             }
         }
     }
@@ -2569,7 +2632,12 @@ private fun AppearanceSection() {
                             val selected = settings.accent == accent
                             val swatchColor = Color(accent.argb)
                             FocusSurface(
-                                onClick = { update { it.copy(accent = accent) } },
+                                onClick = {
+                                    // Apply immediately too: the stored flow/ThemeState SideEffect is the normal path,
+                                    // but this makes the swatch feel wired even if a screen collects a cached settings copy.
+                                    app.tiviate.ui.theme.ThemeState.accent = androidx.compose.ui.graphics.Color(accent.argb)
+                                    update { it.copy(accent = accent) }
+                                },
                                 container = Color.Transparent,
                                 shape = RoundedCornerShape(14.dp),
                                 scale = 1f,
@@ -2613,13 +2681,38 @@ private fun AppearanceSection() {
         } else {
             ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
         }
-        ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") { update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) } }
-        ValueRow(t("Font size"), settings.fontSize.label, "setting_font_size") { update { it.copy(fontSize = app.tiviate.data.FontSize.entries.after(it.fontSize)) } }
+        DropdownValueRow(
+            t("Background"), settings.backgroundTheme.label, "setting_background",
+            options = app.tiviate.data.BackgroundTheme.entries,
+            selected = settings.backgroundTheme,
+            optionLabel = { it.label },
+            onSelect = { theme ->
+                app.tiviate.ui.theme.ThemeState.background = theme
+                update { it.copy(backgroundTheme = theme) }
+            },
+        )
+        DropdownValueRow(
+            t("Font size"), settings.fontSize.label, "setting_font_size",
+            options = app.tiviate.data.FontSize.entries,
+            selected = settings.fontSize,
+            optionLabel = { it.label },
+            onSelect = { size -> update { it.copy(fontSize = size) } },
+        )
         // Reddit (dberthia): the guide's text apart from the rest of the app.
-        ValueRow(t("TV guide font size"), settings.guideFontSize?.label ?: t("Same as the app"), "setting_guide_font_size") {
-            update { it.copy(guideFontSize = app.tiviate.ui.guide.nextGuideFontSize(it.guideFontSize)) }
-        }
-        ValueRow(t("Panel transparency"), "${settings.panelTransparency} %", "setting_transparency") { update { it.copy(panelTransparency = listOf(0, 20, 40, 60).after(it.panelTransparency)) } }
+        DropdownValueRow(
+            t("TV guide font size"), settings.guideFontSize?.label ?: t("Same as the app"), "setting_guide_font_size",
+            options = listOf<app.tiviate.data.FontSize?>(null) + app.tiviate.data.FontSize.entries,
+            selected = settings.guideFontSize,
+            optionLabel = { it?.label ?: t("Same as the app") },
+            onSelect = { size -> update { it.copy(guideFontSize = size) } },
+        )
+        DropdownValueRow(
+            t("Panel transparency"), "${settings.panelTransparency} %", "setting_transparency",
+            options = listOf(0, 20, 40, 60),
+            selected = settings.panelTransparency,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(panelTransparency = value) } },
+        )
         ToggleRow(t("Solid black info bar"), settings.solidInfoBar, { update { it.copy(solidInfoBar = !it.solidInfoBar) } }, tag = "setting_solid_info_bar")
         // Discussion #183: the info bar's words stay readable when the panels are made see-through for the guide.
         if (!settings.solidInfoBar) ValueRow(t("Info bar transparency"), "${settings.infoBarTransparency} %", "setting_info_bar_transparency") { update { it.copy(infoBarTransparency = listOf(0, 20, 40, 60).after(it.infoBarTransparency)) } }

@@ -231,6 +231,7 @@ fun PhoneHome() {
             },
         )
         if (searching) ChannelSearchBar(query, { query = it }, ::closeSearch) else ViewChips(view, leading = switcher, actions = actions) { searching = true }
+        androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides true) {
         if (searching) {
             val q = query.trim()
             val found by androidx.compose.runtime.produceState(emptyList<app.tiviate.data.db.ChannelEntity>(), q, playlist?.id) {
@@ -249,7 +250,10 @@ fun PhoneHome() {
                         tf("Nothing found for “%s”", q), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).testTag("phone_channel_search_none"),
                         style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
                     )
-                    LazyColumn(Modifier.fillMaxSize().testTag("phone_channel_search_results"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    LazyColumn(
+                        Modifier.fillMaxSize().hazeSource(state = hazeState).testTag("phone_channel_search_results"),
+                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
+                    ) {
                         items(found.size, key = { found[it].id }) { i ->
                             val ch = found[i]
                             ChannelRow(
@@ -267,7 +271,9 @@ fun PhoneHome() {
         } else if (view == PhoneView.GUIDE) {
             PhoneGuide(Modifier.weight(1f).fillMaxWidth(), embedded = true)
         } else if (view == PhoneView.PROGRAMMES) {
-            ThisChannel(vm, PhoneHomeView.programmesOf ?: current, current, playlist, settings, now, Modifier.weight(1f).fillMaxWidth())
+            androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides true) {
+                ThisChannel(vm, PhoneHomeView.programmesOf ?: current, current, playlist, settings, now, Modifier.weight(1f).fillMaxWidth())
+            }
         } else {
         GroupChips(
             all = remember(groups, playlists, playlist?.id, customGroups, settings.showAllChannels, settings.showFavoritesGroup, settings.showRecentGroup, settings.favoritesOnly, showCatchup, settings.allPlaylistsChannels) {
@@ -374,6 +380,7 @@ fun PhoneHome() {
             }
         }
         }
+        }
         // Typing a channel's name: the keyboard's room goes to the results, not to the tabs riding up on it.
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         typingState = searching && androidx.compose.foundation.layout.WindowInsets.isImeVisible
@@ -425,7 +432,14 @@ private fun ThisChannel(
                 if (other) app.tiviate.ui.components.ActionButton(t("Watch"), { watchOrHandOver(context, graph.settings.latest, channel) { vm.tune(channel) } }, tag = "phone_programmes_watch")
             }
         }
-        app.tiviate.ui.guide.ChannelProgrammes(channel, programmes, now, selected = null, state = state, guessCatchup = settings.catchupGuess, descriptions = settings.guideDescriptions, modifier = Modifier.weight(1f).fillMaxWidth()) { p ->
+        app.tiviate.ui.guide.ChannelProgrammes(
+            channel, programmes, now, selected = null, state = state, guessCatchup = settings.catchupGuess,
+            descriptions = settings.guideDescriptions,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(bottom = if (NavBarPrefs.mode == NavBarMode.CLASSIC) 0.dp else 88.dp),
+        ) { p ->
             val nowMs = System.currentTimeMillis()
             // What's on now on another channel (or after catch-up) plays at once; everything else, the programme
             // already playing included, shows its card with the description (GitHub #72).

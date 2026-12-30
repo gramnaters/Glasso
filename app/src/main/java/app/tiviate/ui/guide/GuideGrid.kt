@@ -481,7 +481,7 @@ private fun ProgrammeBlock(
     val bg = when {
         focused -> FOCUSED.compositeOver(Tokens.Background)
         empty -> if (glass) Color.Transparent else Tokens.Background // a gap in the guide: a quiet dashed outline
-        live && highlight == GuideHighlight.ON_AIR -> if (glass) Color(0xFF0F1A2E).copy(alpha = 0.72f) else Color(0xFF0F1A2E)
+        live && highlight == GuideHighlight.ON_AIR -> if (glass) Color.White.copy(alpha = 0.15f) else Color(0xFF0F1A2E)
         glass -> Color.White.copy(alpha = 0.085f)
         else -> Tokens.Surface
     }
@@ -491,7 +491,8 @@ private fun ProgrammeBlock(
     // On air: a thin progress bar along the bottom of the part in view, filled by how much has played.
     val progress = if (highlight == GuideHighlight.ON_AIR) played else 0f
     val shown = stripWidth * place.visible
-    val accent = Tokens.Cyan
+    val accent = if (glass) Color.White else Tokens.Cyan
+    val elapsedColor = if (glass) Color.White.copy(alpha = 0.06f) else ELAPSED
     val outline = Tokens.Outline
     // GitHub #89 (trmdi: "the first column of tiles always shakes"): where the strip's left edge falls in this tile, with the
     // slide in between steps. The title, the bar and the genre edge stick to it every frame; worked out once a step they
@@ -509,7 +510,7 @@ private fun ProgrammeBlock(
             .background(bg)
             .drawBehind {
                 val edge = edgePx()
-                if (elapsed > 0f) drawRect(ELAPSED, size = size.copy(width = size.width * elapsed))
+                if (elapsed > 0f) drawRect(elapsedColor, size = size.copy(width = size.width * elapsed))
                 if (progress > 0f) progressBar(progress, from = edge, to = minOf(size.width, edge + stripWidth.toPx()), track = outline, fill = accent)
                 if (empty && !focused) dashedOutline(outline)
                 // Not on a sliver with no title (a show that just ended): a lone coloured bar says nothing.
@@ -571,7 +572,7 @@ private fun ProgrammeBlock(
                 soon -> tf("Starts in %s", tf("%d min", minutesLeft(startMs, nowMs))) + " · " + tf("ends %s", formatTime(stopMs))
                 else -> formatTime(startMs) + " – " + formatTime(stopMs)
             }
-            val style = TextStyle(color = when { cluster != null -> Tokens.TextSecondary; live -> Tokens.Cyan; soon -> Tokens.Text; else -> Tokens.TextSecondary }, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium)
+            val style = TextStyle(color = when { cluster != null -> Tokens.TextSecondary; live && glass -> Color.White; live -> Tokens.Cyan; soon -> Tokens.Text; else -> Tokens.TextSecondary }, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium)
             WholeOrNothingAfter(
                 { Text(times, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style) },
                 { episode?.takeIf { it.isNotBlank() && !compact }?.let { Text(" · $it", maxLines = 1, softWrap = false, style = style) } },
