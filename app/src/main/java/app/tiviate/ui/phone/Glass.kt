@@ -38,21 +38,21 @@ import dev.chrisbanes.haze.hazeEffect
  * it and a soft shadow below.
  */
 private val GlassFill = Brush.verticalGradient(
-    listOf(Color(0xFF2C2D34).copy(alpha = 0.34f), Color(0xFF111216).copy(alpha = 0.46f)),
+    listOf(Color.White.copy(alpha = 0.10f), Color(0xFF111216).copy(alpha = 0.16f)),
 )
 private val GlassSheen = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
+    listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
 )
 
 /** Shared HazeState provided by screens that float the frosted glass navigation capsule over scrolling content. */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
-/** Real GPU backdrop blur style mirroring Morphe's GlassBackdrop.java (vivid smoky frost). */
+/** Real GPU backdrop blur style mirroring Morphe's GlassBackdrop.java (vivid frosted glass lift + subtle grain). */
 val MorpheHazeStyle = HazeStyle(
-    backgroundColor = Color(0xFF111216),
-    tints = listOf(HazeTint(Color(0xFF24252D).copy(alpha = 0.36f))),
-    blurRadius = 26.dp,
-    noiseFactor = 0.04f,
+    backgroundColor = Color(0xFF121216),
+    tints = listOf(HazeTint(Color.White.copy(alpha = 0.10f)), HazeTint(Color(0xFF1C1E24).copy(alpha = 0.22f))),
+    blurRadius = 22.dp,
+    noiseFactor = 0.06f,
 )
 
 /** Applies live Haze backdrop blur when [state] is non-null. */
@@ -62,25 +62,25 @@ fun Modifier.morpheHaze(state: HazeState?, style: HazeStyle = MorpheHazeStyle): 
 /** True inside a frosted sheet on phone, where guide rows and tiles turn translucent so the glass shows through. */
 val LocalGlassPanel = staticCompositionLocalOf { false }
 
-/** The bottom panel on phone Home (channels, guide, programmes): rounded top corners like Morphe's glass sheet. */
+/** The bottom panel on phone Home (channels, guide, programmes): translucent frosted glass sheet like Morphe YouTube. */
 @Composable
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
     val fill = remember {
         Brush.verticalGradient(
-            listOf(Color(0xFF262730).copy(alpha = 0.62f), Color(0xFF0C0D11).copy(alpha = 0.84f)),
+            listOf(Color(0xFF282932).copy(alpha = 0.28f), Color(0xFF0E0F14).copy(alpha = 0.44f)),
         )
     }
     val sheen = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+            listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
             startY = 0f,
-            endY = 180f,
+            endY = 220f,
         )
     }
     val rim = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.04f)),
+            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f)),
         )
     }
     return this
@@ -97,13 +97,13 @@ fun PanelGrabber(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).testTag("phone_panel_grabber"),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.30f), CircleShape))
+        Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.34f), CircleShape))
     }
 }
 
 /**
- * Draws a floating frosted capsule like Morphe's GlassCapsuleDrawable: soft shadow, smoky fill,
- * top sheen, outside-lit rim (bright at the ends), and the dark inner bevel that gives it thickness.
+ * Draws a floating frosted capsule like Morphe's GlassCapsuleDrawable: soft shadow, light translucent tint
+ * so live Haze blur shows clearly through, top sheen, outside-lit rim (bright at the ends), and dark inner bevel.
  */
 @Composable
 fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
@@ -115,7 +115,7 @@ fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
         .drawBehind {
             val radius = size.height / 2f
             val corner = CornerRadius(radius, radius)
-            // Smoky translucent fill, darker towards the bottom.
+            // Subtle glass tint so live Haze backdrop blur remains clearly visible.
             drawRoundRect(
                 brush = GlassFill,
                 topLeft = Offset.Zero,

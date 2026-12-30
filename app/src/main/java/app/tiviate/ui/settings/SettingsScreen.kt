@@ -2613,7 +2613,24 @@ private fun AppearanceSection() {
         } else {
             ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
         }
-        ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") { update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) } }
+        var pickBackground by remember { mutableStateOf(false) }
+        if (pickBackground) {
+            app.tiviate.ui.player.ChoiceDialog(
+                t("Background"),
+                app.tiviate.data.BackgroundTheme.entries.map { b ->
+                    app.tiviate.ui.player.Choice(b.label, b == settings.backgroundTheme) {
+                        update { it.copy(backgroundTheme = b) }
+                        pickBackground = false
+                    }
+                },
+                tag = "background_picker",
+                onDismiss = { pickBackground = false },
+            )
+        }
+        ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") {
+            if (LocalFormFactor.current == FormFactor.PHONE) pickBackground = true
+            else update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) }
+        }
         ValueRow(t("Font size"), settings.fontSize.label, "setting_font_size") { update { it.copy(fontSize = app.tiviate.data.FontSize.entries.after(it.fontSize)) } }
         // Reddit (dberthia): the guide's text apart from the rest of the app.
         ValueRow(t("TV guide font size"), settings.guideFontSize?.label ?: t("Same as the app"), "setting_guide_font_size") {
@@ -2626,12 +2643,27 @@ private fun AppearanceSection() {
         ToggleRow(t("Animations"), settings.animations, { update { it.copy(animations = !it.animations) } }, tag = "setting_animations")
         ToggleRow(t("Loading spinner"), settings.loadingSpinner, { update { it.copy(loadingSpinner = !it.loadingSpinner) } }, tag = "setting_loading_spinner", caption = t("The spinning wheel while a channel opens or changes."))
         Heading(t("Navigation Bar"))
+        var pickNavMode by remember { mutableStateOf(false) }
+        if (pickNavMode) {
+            app.tiviate.ui.player.ChoiceDialog(
+                t("Navigation bar style"),
+                app.tiviate.ui.phone.NavBarMode.entries.map { m ->
+                    app.tiviate.ui.player.Choice(t(m.label), m == app.tiviate.ui.phone.NavBarPrefs.mode) {
+                        app.tiviate.ui.phone.NavBarPrefs.mode = m
+                        pickNavMode = false
+                    }
+                },
+                tag = "nav_mode_picker",
+                onDismiss = { pickNavMode = false },
+            )
+        }
         ValueRow(
             t("Navigation bar style"),
             t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
             "setting_nav_bar_mode",
         ) {
-            app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
+            if (LocalFormFactor.current == FormFactor.PHONE) pickNavMode = true
+            else app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
         }
         ToggleRow(
             t("Glass glow"),
