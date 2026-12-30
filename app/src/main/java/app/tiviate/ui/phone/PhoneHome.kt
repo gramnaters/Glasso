@@ -4,7 +4,9 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.foundation.layout.isImeVisible
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -268,6 +270,25 @@ fun PhoneHome() {
             playlistsElsewhere = true,
         )
         val listState = rememberLazyListState()
+        // Drive Adaptive navigation bar compact/expanded state from real scroll direction.
+        LaunchedEffect(listState) {
+            var prevIndex = 0
+            var prevOffset = 0
+            snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                .collect { (index, offset) ->
+                    val scrollingDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 24)
+                    val scrollingUp = index < prevIndex || (index == prevIndex && offset < prevOffset - 16)
+                    if (index == 0 && offset <= 16) {
+                        NavBarPrefs.compact = false
+                    } else if (scrollingDown) {
+                        NavBarPrefs.compact = true
+                    } else if (scrollingUp) {
+                        NavBarPrefs.compact = false
+                    }
+                    prevIndex = index
+                    prevOffset = offset
+                }
+        }
         LaunchedEffect(listState, channels) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
                 .distinctUntilChanged()
@@ -290,44 +311,65 @@ fun PhoneHome() {
             // Marked even at pos 0: otherwise later zaps would keep dragging the list to each new channel.
             openedOnPlaying = true
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Tokens.Background)) {
+        val panelShape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val panelFill = androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color(0xFF1A1A20).copy(alpha = 0.72f), Color(0xFF0A0A0E).copy(alpha = 0.88f)),
+        )
+        val panelRim = androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f)),
+        )
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .background(panelFill, panelShape)
+                .border(1.dp, panelRim, panelShape),
+        ) {
             // Tablets held upright have room for what's on next beside each channel.
             val wide = maxWidth >= 600.dp
             if (channels.itemCount == 0) {
                 Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().testTag("phone_channel_list"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
-                    val ch = channels[index]
-                    val info = ch?.epgRef?.let { vm.nowNext[it] }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ChannelRow(
-                            channel = ch,
-                            isPlaying = ch != null && ch.stableKey == current?.stableKey,
-                            isFavorite = ch != null && ch.stableKey in favorites,
-                            info = info,
-                            now = now,
-                            showNumber = settings.showChannelNumbers,
-                            modifier = Modifier.weight(1f).testTag("phone_channel_$index"),
-                            onClick = {
-                                ch ?: return@ChannelRow
-                                // Tapping the channel already playing goes fullscreen.
-                                if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) }
-                            },
-                            onLongClick = { ch?.let { sheet = SheetTarget(it.playlistId, it, category) } },
-                            onLogoClick = { ch?.let { PhoneHomeView.showProgrammes(it) } },
-                        )
-                        if (wide) {
-                            Text(
-                                info?.next?.let { tf("Next  %s  %s", formatTime(it.startMs), it.title) } ?: "",
-                                modifier = Modifier.width(280.dp).padding(start = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize),
+            Column(Modifier.fillMaxSize()) {
+                // Morphe frosted sheet drag handle
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.30f), androidx.compose.foundation.shape.CircleShape))
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
+                ) {
+                    items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
+                        val ch = channels[index]
+                        val info = ch?.epgRef?.let { vm.nowNext[it] }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChannelRow(
+                                channel = ch,
+                                isPlaying = ch != null && ch.stableKey == current?.stableKey,
+                                isFavorite = ch != null && ch.stableKey in favorites,
+                                info = info,
+                                now = now,
+                                showNumber = settings.showChannelNumbers,
+                                modifier = Modifier.weight(1f).testTag("phone_channel_$index"),
+                                onClick = {
+                                    ch ?: return@ChannelRow
+                                    // Tapping the channel already playing goes fullscreen.
+                                    if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) }
+                                },
+                                onLongClick = { ch?.let { sheet = SheetTarget(it.playlistId, it, category) } },
+                                onLogoClick = { ch?.let { PhoneHomeView.showProgrammes(it) } },
                             )
+                            if (wide) {
+                                Text(
+                                    info?.next?.let { tf("Next  %s  %s", formatTime(it.startMs), it.title) } ?: "",
+                                    modifier = Modifier.width(280.dp).padding(start = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize),
+                                )
+                            }
                         }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Color.White.copy(alpha = 0.08f)))
                     }
                 }
             }

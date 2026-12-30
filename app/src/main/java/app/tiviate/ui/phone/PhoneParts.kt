@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -93,11 +95,22 @@ enum class NavBarMode(val label: String) {
 object NavBarPrefs {
     var mode by mutableStateOf(NavBarMode.ADAPTIVE)
     var glassGlow by mutableStateOf(true)
+    /** Updated by scroll position on Home when [mode] is [NavBarMode.ADAPTIVE]. */
+    var compact by mutableStateOf(false)
 }
+
+private data class NavBarEntry(
+    val icon: ImageVector,
+    val label: String,
+    val selected: Boolean,
+    val tag: String,
+    val onClick: () -> Unit,
+)
 
 /**
  * Live, TV guide, Movies, Series, Search and Settings in a floating frosted-glass capsule at the bottom
- * of phone screens, keeping TVphile's original icons with Nuvio Mobile's pill proportions and glow.
+ * of phone screens, keeping TVphile's original icons with Nuvio Mobile's sliding pill indicator and glow.
+ * Classic mode is sticky flat to the bottom edge with no glass pill hover on tabs.
  */
 @Composable
 fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
@@ -105,10 +118,61 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val mode = NavBarPrefs.mode
     val glow = NavBarPrefs.glassGlow
     val isClassic = mode == NavBarMode.CLASSIC
-    val isCompact = mode == NavBarMode.COMPACT
+    val isCompact = mode == NavBarMode.COMPACT || (mode == NavBarMode.ADAPTIVE && NavBarPrefs.compact)
+
+    val graph = app.tiviate.ui.LocalGraph.current
+    val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
+    val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
+    val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
+    val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
+    val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
+    val kids by graph.profiles.kidsOn.collectAsState(initial = false)
+
+    val items = buildList {
+        add(NavBarEntry(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
+            PhoneHomeView.current = PhoneView.CHANNELS
+            if (!onHome) nav.replaceAll(Screen.Player)
+        })
+        if (guideOn || selected == PhoneTab.GUIDE) {
+            add(NavBarEntry(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide") {
+                PhoneHomeView.current = PhoneView.GUIDE
+                if (!onHome) nav.replaceAll(Screen.Player)
+            })
+        }
+        if (library > 0 || selected == PhoneTab.LIBRARY) {
+            add(NavBarEntry(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library") {
+                app.tiviate.ui.library.LibraryTab.series = false
+                if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+            })
+        }
+        if (series > 0 || selected == PhoneTab.SERIES) {
+            add(NavBarEntry(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series") {
+                app.tiviate.ui.library.LibraryTab.series = true
+                if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+            })
+        }
+        if (aiOn && !kids) {
+            add(NavBarEntry(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask") { nav.push(Screen.Assistant) })
+        }
+        add(NavBarEntry(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search") {
+            if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
+        })
+        add(NavBarEntry(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings") {
+            if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
+        })
+    }
+
+    val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val barSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(
+        dampingRatio = 0.78f,
+        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+    )
+    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 32.dp else 14.dp, barSpring, label = "navHPad")
+    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 54.dp else 64.dp, barSpring, label = "navHeight")
+
     val glassFill = remember {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF26262C).copy(alpha = 0.28f), Color(0xFF141418).copy(alpha = 0.36f)),
+            listOf(Color(0xFF26262C).copy(alpha = 0.30f), Color(0xFF141418).copy(alpha = 0.40f)),
         )
     }
     val glassRim = remember(glow) {
@@ -119,84 +183,67 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             ),
         )
     }
-    val outerModifier = if (isClassic) {
-        Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).testTag("phone_bottom_bar")
+
+    if (isClassic) {
+        // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
+        Column(Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).testTag("phone_bottom_bar")) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+            Row(
+                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { entry ->
+                    BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = true, isClassic = true, onClick = entry.onClick)
+                }
+            }
+        }
     } else {
-        Modifier.fillMaxWidth().padding(horizontal = if (isCompact) 28.dp else 14.dp, vertical = 10.dp).testTag("phone_bottom_bar")
-    }
-    val barModifier = if (isClassic) {
-        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .height(if (isCompact) 56.dp else 64.dp)
-            .background(glassFill, CircleShape)
-            .border(1.dp, glassRim, CircleShape)
-            .padding(5.dp)
-    }
-    Box(outerModifier, contentAlignment = Alignment.Center) {
-        Row(
-            barModifier,
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
+            contentAlignment = Alignment.Center,
         ) {
-            BarItem(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live", showLabel = !isCompact) {
-                PhoneHomeView.current = PhoneView.CHANNELS
-                if (!onHome) nav.replaceAll(Screen.Player)
-            }
-            // The guide opens below the video, which keeps playing; Settings → General → Show the TV guide off: no tab (discussion #42).
-            val graph = app.tiviate.ui.LocalGraph.current
-            val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
-            if (guideOn || selected == PhoneTab.GUIDE) {
-                BarItem(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide", showLabel = !isCompact) {
-                    PhoneHomeView.current = PhoneView.GUIDE
-                    if (!onHome) nav.replaceAll(Screen.Player)
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .background(glassFill, CircleShape)
+                    .border(1.dp, glassRim, CircleShape)
+                    .padding(5.dp),
+            ) {
+                val tabWidth = maxWidth / items.size.coerceAtLeast(1)
+                val indicatorX by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = tabWidth * activeIndex,
+                    animationSpec = barSpring,
+                    label = "navPillSlide",
+                )
+                // Sliding translucent white pill indicator behind the active tab.
+                Box(
+                    Modifier
+                        .offset(x = indicatorX)
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .background(Color.White.copy(alpha = 0.20f), CircleShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape),
+                )
+                Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                    items.forEach { entry ->
+                        BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = !isCompact, isClassic = false, onClick = entry.onClick)
+                    }
                 }
-            }
-            // Movies & Series: Xtream accounts that have them.
-            val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
-            val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
-            if (library > 0 || selected == PhoneTab.LIBRARY) {
-                BarItem(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library", showLabel = !isCompact) {
-                    app.tiviate.ui.library.LibraryTab.series = false
-                    if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
-                }
-            }
-            // Series beside Movies (report #159, sofiane): the same Movies & Series screen, on its Series tab.
-            val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
-            if (series > 0 || selected == PhoneTab.SERIES) {
-                BarItem(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series", showLabel = !isCompact) {
-                    app.tiviate.ui.library.LibraryTab.series = true
-                    if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
-                }
-            }
-            // GitHub #190 (trmdi), discussion #189: Ask Tiviate in the bar, as it answers about everything, not one channel.
-            val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
-            val kids by graph.profiles.kidsOn.collectAsState(initial = false)
-            if (aiOn && !kids) {
-                BarItem(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask", showLabel = !isCompact) { nav.push(Screen.Assistant) }
-            }
-            // Tabs like the others (owner, 15 Dec: the bar stays on Search and Settings): lit there, and Back goes to Live.
-            BarItem(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search", showLabel = !isCompact) {
-                if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
-            }
-            BarItem(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings", showLabel = !isCompact) {
-                if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
             }
         }
     }
 }
 
-// Nuvio Mobile pill item with 24.dp TVphile icons and optional compact single-line label.
+// Nuvio Mobile pill item with 22.dp TVphile icons; Classic mode keeps active tab completely flat (no pill/hover).
 @Composable
-private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, showLabel: Boolean = true, onClick: () -> Unit) {
-    val activeBg = if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent
-    val activeBorder = if (selected) Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape) else Modifier
-    val tint = if (selected) Color.White else Color.White.copy(alpha = 0.68f)
+private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, showLabel: Boolean = true, isClassic: Boolean = false, onClick: () -> Unit) {
+    val tint = if (selected) Color.White else Color.White.copy(alpha = if (isClassic) 0.58f else 0.68f)
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.weight(1f).fillMaxHeight().then(activeBorder).testTag(tag),
-        container = activeBg,
+        modifier = Modifier.weight(1f).fillMaxHeight().testTag(tag),
+        container = Color.Transparent,
         shape = CircleShape,
         scale = 1f,
     ) {
@@ -205,13 +252,17 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = if (showLabel) null else label, tint = tint, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = if (showLabel) null else label, tint = tint, modifier = Modifier.size(22.dp))
             if (showLabel) {
                 Text(
                     label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(color = tint, fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                    style = TextStyle(
+                        color = tint,
+                        fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
                 )
             }
         }
@@ -246,7 +297,7 @@ fun GroupChips(
         // Reddit (opolanin26): rearranging them is a tap away (Manage groups → Reorder groups).
         onManage = activeId?.let { id -> { listOpen = false; nav.push(Screen.ManageGroups(id)) } },
     ) { listOpen = false }
-    Row(Modifier.fillMaxWidth().background(Tokens.Background), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
         // Pinned before the groups: scrolling them to the open group never hides it.
         if (onPlaylists != null) {
             val name = playlistName ?: t("Playlists")
@@ -255,12 +306,12 @@ fun GroupChips(
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
         FocusSurface(
             onClick = { listOpen = true },
-            modifier = Modifier.padding(start = 12.dp).height(48.dp).border(1.dp, Tokens.Raised, Tokens.PillShape).testTag("phone_groups_list"),
-            container = Color.Transparent, shape = Tokens.PillShape, scale = 1f,
+            modifier = Modifier.padding(start = 12.dp).height(44.dp).border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape).testTag("phone_groups_list"),
+            container = Color.White.copy(alpha = 0.08f), shape = Tokens.PillShape, scale = 1f,
         ) {
             Row(Modifier.align(Alignment.Center).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(20.dp))
-                Text(t("Groups"), maxLines = 1, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text(t("Groups"), maxLines = 1, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
             }
         }
         LazyRow(
@@ -291,13 +342,13 @@ fun PlaylistSwitcher(name: String, onClick: () -> Unit) {
     // First in the row of views (owner, 15 Dec): a chip like them, the name kept short.
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.height(48.dp).widthIn(max = 150.dp).testTag("phone_playlist_chip"),
-        container = Tokens.Surface, shape = Tokens.PillShape, scale = 1f,
+        modifier = Modifier.height(44.dp).widthIn(max = 150.dp).border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape).testTag("phone_playlist_chip"),
+        container = Color.White.copy(alpha = 0.08f), shape = Tokens.PillShape, scale = 1f,
     ) {
         Row(Modifier.align(Alignment.Center).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
-            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
-            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Tokens.TextSecondary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -312,20 +363,20 @@ fun PlaylistPicker(playlists: List<PlaylistEntity>, activeId: Long?, onPick: (Pl
     )
 }
 
-/** A chip; the selected one is filled. */
+/** A frosted glass chip; the selected one is monochrome white. */
 @Composable
 private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.height(48.dp).then(if (selected) Modifier else Modifier.border(1.dp, Tokens.Raised, Tokens.PillShape)), // 48 dp: the touch-target minimum
-        container = if (selected) Tokens.Cyan else Color.Transparent,
+        modifier = modifier.height(44.dp).border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), Tokens.PillShape),
+        container = if (selected) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.08f),
         shape = Tokens.PillShape,
         scale = 1f,
     ) {
         Text(
             label, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
-            style = TextStyle(color = if (selected) Tokens.Background else Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
+            style = TextStyle(color = if (selected) Color.Black else Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
         )
     }
 }
@@ -345,7 +396,7 @@ fun ViewChips(
 ) {
     // Owner, 15 Dec: the playlist first, then the chips, then search. The ends stay put; the chips between them slide
     // sideways when a language's words (or a small phone) don't leave room for all.
-    Row(Modifier.fillMaxWidth().background(Tokens.Background).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         leading?.invoke()
         Row(Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // A second tap goes back to the channels.

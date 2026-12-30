@@ -1213,8 +1213,9 @@ private class PanelGeometry {
 @Composable
 internal fun SectionColumn(content: @Composable () -> Unit) {
     val geometry = remember { PanelGeometry() }
-    val panel = Tokens.Surface
-    val line = Tokens.Background
+    val phone = LocalFormFactor.current == FormFactor.PHONE
+    val panel = if (phone) Color(0xFF121212) else Tokens.Surface
+    val line = if (phone) Color.White.copy(alpha = 0.08f) else Tokens.Background
     val top = LocalSectionTop.current
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalRowIcon provides ::settingIcon,
@@ -1223,7 +1224,7 @@ internal fun SectionColumn(content: @Composable () -> Unit) {
     ) { Layout(
         { top?.invoke(); content() },
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 48.dp).drawBehind {
-            val corner = CornerRadius(24.dp.toPx())
+            val corner = CornerRadius(22.dp.toPx())
             geometry.panels.forEach { (top, bottom) -> drawRoundRect(panel, Offset(0f, top), Size(size.width, bottom - top), corner) }
             val inset = 22.dp.toPx()
             geometry.lines.forEach { y -> drawLine(line, Offset(inset, y), Offset(size.width - inset, y), 1.dp.toPx()) }
@@ -1277,21 +1278,35 @@ internal fun SectionColumn(content: @Composable () -> Unit) {
 @Composable
 internal fun Caption(text: String) = Text(text, Modifier.padding(horizontal = 16.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize, lineHeight = 17.sp))
 
-/** A setting showing its current value in a pill; OK moves to the next choice. Its help line, if any, sits under the name. */
+/** A setting showing its current value; BitChord style on phone (muted right-aligned text + chevron, no cyan chip). */
 @Composable
 internal fun ValueRow(label: String, value: String, tag: String, caption: String? = null, swatch: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val badge = app.tiviate.ui.components.LocalRowIcon.current(tag)
+    val phone = LocalFormFactor.current == FormFactor.PHONE
     FocusSurface(onClick = onClick, modifier = Modifier.focusIfTarget(tag).leftTo(app.tiviate.ui.components.LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).testTag(tag), shape = Tokens.RowShape, scale = 1.01f) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             badge?.let { app.tiviate.ui.components.RowIcon(it) }
-            SideOrUnder(Modifier.weight(1f), { app.tiviate.ui.components.RowText(label, caption) }) {
+            if (phone) {
+                app.tiviate.ui.components.RowText(label, caption, Modifier.weight(1f))
                 Row(
-                    Modifier.widthIn(max = 280.dp).background(Tokens.Cyan.copy(alpha = 0.16f).compositeOver(Tokens.Surface), Tokens.PillShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                    Modifier.widthIn(max = 150.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    swatch?.let { Box(Modifier.size(14.dp).background(it, CircleShape)) }
-                    Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    swatch?.let { Box(Modifier.size(12.dp).background(it, CircleShape)) }
+                    Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp))
+                }
+            } else {
+                SideOrUnder(Modifier.weight(1f), { app.tiviate.ui.components.RowText(label, caption) }) {
+                    Row(
+                        Modifier.widthIn(max = 280.dp).background(Tokens.Cyan.copy(alpha = 0.16f).compositeOver(Tokens.Surface), Tokens.PillShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        swatch?.let { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                        Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    }
                 }
             }
         }
@@ -2542,7 +2557,62 @@ private fun AppearanceSection() {
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
     fun update(transform: (AppSettings) -> AppSettings) = scope.launch { graph.settings.update(transform) }
     SectionColumn {
-        ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
+        if (LocalFormFactor.current == FormFactor.PHONE) {
+            Heading(t("Accent colour"))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                app.tiviate.data.AccentColor.entries.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        row.forEach { accent ->
+                            val selected = settings.accent == accent
+                            val swatchColor = Color(accent.argb)
+                            FocusSurface(
+                                onClick = { update { it.copy(accent = accent) } },
+                                container = Color.Transparent,
+                                shape = RoundedCornerShape(14.dp),
+                                scale = 1f,
+                                modifier = Modifier.weight(1f).testTag("accent_${accent.name.lowercase()}"),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(44.dp)
+                                            .then(
+                                                if (selected) Modifier.border(2.dp, Color.White, CircleShape).padding(3.dp) else Modifier,
+                                            )
+                                            .background(swatchColor, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (selected) {
+                                            Text("✓", style = TextStyle(color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                                        }
+                                    }
+                                    Text(
+                                        accent.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            color = if (selected) Color.White else Color(0xFF8E8E93),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        } else {
+            ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
+        }
         ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") { update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) } }
         ValueRow(t("Font size"), settings.fontSize.label, "setting_font_size") { update { it.copy(fontSize = app.tiviate.data.FontSize.entries.after(it.fontSize)) } }
         // Reddit (dberthia): the guide's text apart from the rest of the app.
