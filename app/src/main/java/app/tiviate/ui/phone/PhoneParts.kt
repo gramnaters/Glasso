@@ -170,20 +170,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 32.dp else 14.dp, barSpring, label = "navHPad")
     val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 54.dp else 64.dp, barSpring, label = "navHeight")
 
-    val glassFill = remember {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF26262C).copy(alpha = 0.30f), Color(0xFF141418).copy(alpha = 0.40f)),
-        )
-    }
-    val glassRim = remember(glow) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (glow) 0.34f else 0.20f),
-                Color.White.copy(alpha = if (glow) 0.12f else 0.06f),
-            ),
-        )
-    }
-
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
         Column(Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).testTag("phone_bottom_bar")) {
@@ -207,24 +193,24 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .background(glassFill, CircleShape)
-                    .border(1.dp, glassRim, CircleShape)
+                    .glassCapsule(glow)
                     .padding(5.dp),
             ) {
                 val tabWidth = maxWidth / items.size.coerceAtLeast(1)
+                // Morphe's selected-tab pill: inset in the capsule, at most 96 dp wide, sliding with a decelerate ease.
+                val indicatorWidth = minOf(tabWidth, 96.dp)
                 val indicatorX by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = tabWidth * activeIndex,
+                    targetValue = tabWidth * activeIndex + (tabWidth - indicatorWidth) / 2,
                     animationSpec = barSpring,
                     label = "navPillSlide",
                 )
-                // Sliding translucent white pill indicator behind the active tab.
                 Box(
                     Modifier
                         .offset(x = indicatorX)
-                        .width(tabWidth)
+                        .width(indicatorWidth)
                         .fillMaxHeight()
-                        .background(Color.White.copy(alpha = 0.20f), CircleShape)
-                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape),
+                        .background(Color.White.copy(alpha = 0.16f), CircleShape)
+                        .border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape),
                 )
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->

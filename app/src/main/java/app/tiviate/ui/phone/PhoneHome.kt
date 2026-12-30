@@ -4,7 +4,6 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.foundation.layout.isImeVisible
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.scrollBy
@@ -235,22 +234,25 @@ fun PhoneHome() {
                 }.orEmpty()
             }
             LaunchedEffect(found) { vm.loadNowNext(found.mapNotNull { it.epgRef }) }
-            Box(Modifier.weight(1f).fillMaxWidth().background(Tokens.Background)) {
-                if (q.isNotEmpty() && found.isEmpty()) Text(
-                    tf("Nothing found for “%s”", q), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).testTag("phone_channel_search_none"),
-                    style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
-                )
-                LazyColumn(Modifier.fillMaxSize().testTag("phone_channel_search_results"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                    items(found.size, key = { found[it].id }) { i ->
-                        val ch = found[i]
-                        ChannelRow(
-                            channel = ch, isPlaying = ch.stableKey == current?.stableKey, isFavorite = ch.stableKey in favorites,
-                            info = ch.epgRef?.let { vm.nowNext[it] }, now = now, showNumber = settings.showChannelNumbers,
-                            modifier = Modifier.testTag("phone_channel_found_$i"),
-                            onClick = { if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) } },
-                            onLongClick = { sheet = SheetTarget(ch.playlistId, ch, category) },
-                            onLogoClick = { closeSearch(); PhoneHomeView.showProgrammes(ch) },
-                        )
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp).frostedPanel()) {
+                PanelGrabber()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (q.isNotEmpty() && found.isEmpty()) Text(
+                        tf("Nothing found for “%s”", q), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).testTag("phone_channel_search_none"),
+                        style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
+                    )
+                    LazyColumn(Modifier.fillMaxSize().testTag("phone_channel_search_results"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                        items(found.size, key = { found[it].id }) { i ->
+                            val ch = found[i]
+                            ChannelRow(
+                                channel = ch, isPlaying = ch.stableKey == current?.stableKey, isFavorite = ch.stableKey in favorites,
+                                info = ch.epgRef?.let { vm.nowNext[it] }, now = now, showNumber = settings.showChannelNumbers,
+                                modifier = Modifier.testTag("phone_channel_found_$i"),
+                                onClick = { if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) } },
+                                onLongClick = { sheet = SheetTarget(ch.playlistId, ch, category) },
+                                onLogoClick = { closeSearch(); PhoneHomeView.showProgrammes(ch) },
+                            )
+                        }
                     }
                 }
             }
@@ -311,20 +313,12 @@ fun PhoneHome() {
             // Marked even at pos 0: otherwise later zaps would keep dragging the list to each new channel.
             openedOnPlaying = true
         }
-        val panelShape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        val panelFill = androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF1A1A20).copy(alpha = 0.72f), Color(0xFF0A0A0E).copy(alpha = 0.88f)),
-        )
-        val panelRim = androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f)),
-        )
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
-                .background(panelFill, panelShape)
-                .border(1.dp, panelRim, panelShape),
+                .frostedPanel(),
         ) {
             // Tablets held upright have room for what's on next beside each channel.
             val wide = maxWidth >= 600.dp
@@ -332,10 +326,7 @@ fun PhoneHome() {
                 Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             }
             Column(Modifier.fillMaxSize()) {
-                // Morphe frosted sheet drag handle
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 36.dp, height = 4.dp).background(Color.White.copy(alpha = 0.30f), androidx.compose.foundation.shape.CircleShape))
-                }
+                PanelGrabber()
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
@@ -411,7 +402,8 @@ private fun ThisChannel(
     }
     var details by remember { mutableStateOf<app.tiviate.ui.guide.FocusBlock?>(null) }
     val other = channel != null && channel.stableKey != playing?.stableKey
-    Column(modifier.background(Tokens.Background)) {
+    Column(modifier.padding(horizontal = 4.dp).frostedPanel()) {
+        PanelGrabber()
         // Which channel this is; another channel than the one playing gets Watch.
         if (channel != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

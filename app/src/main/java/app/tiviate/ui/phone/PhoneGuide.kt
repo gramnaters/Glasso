@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -113,7 +114,7 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
         }
     }
 
-    Column(modifier.background(Tokens.Background).testTag("phone_guide")) {
+    Column((if (embedded) modifier else modifier.background(Tokens.Background)).testTag("phone_guide")) {
         var pickingPlaylist by remember { mutableStateOf(false) }
         if (pickingPlaylist) PlaylistPicker(playlists, playlist?.id, { vm.switchPlaylist(it.id) }) { pickingPlaylist = false }
         GroupChips(
@@ -129,7 +130,11 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
             playlistsElsewhere = embedded,
             sections = settings.playlistSections, playlists = playlists, activeId = playlist?.id,
         )
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        CompositionLocalProvider(LocalGlassPanel provides embedded) {
+        BoxWithConstraints(
+            if (embedded) Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp).frostedPanel()
+            else Modifier.weight(1f).fillMaxWidth(),
+        ) {
             // About an hour and a half fits a phone held upright (Settings → TV guide changes it); wider screens show twice that.
             val windowMs = phoneGuideWindowMs(settings.phoneGuideMinutes, wide = maxWidth >= 600.dp)
             val state = remember(windowMs) { GuideState(System.currentTimeMillis(), windowMs = windowMs) }
@@ -169,6 +174,7 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
             }
 
             Column(Modifier.fillMaxSize()) {
+                if (embedded) PanelGrabber()
                 // The day in the header's corner, above the logos: its own row took a row of channels from a phone.
                 GuideHeader(viewStart, windowMs, state.slotMs, stripWidth, dayLabel(viewStart, now), channelWidth = LOGO_COLUMN, slide = slide, nowMs = now)
                 Box(
@@ -270,6 +276,7 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
                     }
                 }
             }
+        }
         }
         if (!embedded) PhoneBottomBar(PhoneTab.GUIDE)
     }
