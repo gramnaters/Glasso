@@ -336,12 +336,12 @@ fun Modifier.focusIfTarget(tag: String?): Modifier {
 /** The icon a row shows for its test tag (Settings gives each setting one); none elsewhere. */
 val LocalRowIcon = androidx.compose.runtime.staticCompositionLocalOf<(String?) -> ImageVector?> { { null } }
 
-/** A row's icon in a small tonal badge (design A); red for a row that deletes or turns something off. */
+/** A row's icon in BitChord's minimal monochrome style (red for destructive rows). */
 @Composable
 fun RowIcon(icon: ImageVector, danger: Boolean = false) {
-    val tint = if (danger) Tokens.Danger else Tokens.Cyan
-    Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.16f).compositeOver(Tokens.Surface), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+    val tint = if (danger) Tokens.Danger else Color.White.copy(alpha = 0.90f)
+    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -354,26 +354,21 @@ fun RowText(label: String, caption: String?, modifier: Modifier = Modifier, colo
     }
 }
 
-/** A switch in the Material 3 shape: an outlined track and small knob when off; accent track and a knob with a tick when on. */
+/** BitChord-style pill toggle switch: green track when on, dark grey when off, white circular knob. */
 @Composable
 fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
-    val knobX by androidx.compose.animation.core.animateDpAsState(if (checked) 24.dp else 6.dp, Tokens.motion(), label = "switch")
-    val knob by androidx.compose.animation.core.animateDpAsState(if (checked) 24.dp else 16.dp, Tokens.motion(), label = "switchKnob")
+    val knobX by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 3.dp, Tokens.motion(), label = "switch")
     Box(
         modifier
-            .size(width = 52.dp, height = 32.dp)
-            .background(if (checked) Tokens.Cyan else Tokens.Raised, Tokens.PillShape)
-            .then(if (checked) Modifier else Modifier.border(2.dp, Tokens.Outline, Tokens.PillShape)),
+            .size(width = 50.dp, height = 30.dp)
+            .background(if (checked) Color(0xFF2BD466) else Color(0xFF2C2C2E), Tokens.PillShape),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
                 .offset(x = knobX)
-                .size(knob)
-                .background(if (checked) Tokens.Background else Tokens.TextSecondary, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(14.dp))
-        }
+                .size(24.dp)
+                .background(Color.White, androidx.compose.foundation.shape.CircleShape),
+        )
     }
 }

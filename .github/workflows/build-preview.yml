@@ -1,0 +1,55 @@
+name: Build Preview APK
+
+on:
+  push:
+    branches:
+      - "preview/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK (arm64-v8a)
+        run: bash gradlew :app:assembleDebug --no-daemon -Pabi=arm64-v8a
+
+      - name: Verify APK is arm64-v8a only
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ABIS=$(unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u)
+          echo "Native ABIs in APK:"
+          echo "$ABIS"
+          test -n "$(unzip -Z1 "$APK" | grep '^lib/arm64-v8a/')"
+          BAD=$(echo "$ABIS" | grep -v '^arm64-v8a$' || true)
+          if [ -n "$BAD" ]; then
+            echo "Unexpected ABIs: $BAD"
+            exit 1
+          fi
+
+      - name: Rename Preview APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Glasso-Preview-arm64-v8a.apk
+
+      - name: Publish Raw APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="preview-${{ github.run_number }}"
+          gh release create "$TAG" Glasso-Preview-arm64-v8a.apk \
+            --title "Glasso Preview #${{ github.run_number }} (arm64-v8a)" \
+            --notes "Raw **arm64-v8a** debug APK (\`app.tiviate.glasso\` — installs side-by-side as **Glasso Preview**)." \
+            --latest

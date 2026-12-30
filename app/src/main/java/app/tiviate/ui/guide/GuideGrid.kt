@@ -53,6 +53,7 @@ import app.tiviate.core.xmltv.XmltvProgramme
 import app.tiviate.data.db.ChannelEntity
 import app.tiviate.data.GuideHighlight
 import app.tiviate.data.db.ProgrammeEntity
+import app.tiviate.ui.phone.LocalGlassPanel
 import app.tiviate.ui.components.ChannelLogo
 import app.tiviate.ui.components.formatTime
 import app.tiviate.ui.theme.Tokens
@@ -269,6 +270,7 @@ private fun NoGuideRow(focused: Boolean, hint: Boolean) {
         return
     }
     val outline = Tokens.Outline
+    val glass = LocalGlassPanel.current
     Box(
         Modifier
             .fillMaxSize()
@@ -276,7 +278,7 @@ private fun NoGuideRow(focused: Boolean, hint: Boolean) {
             .clip(Tokens.SmallShape)
             .then(
                 if (focused) Modifier.background(FOCUSED.compositeOver(Tokens.Background)).border(1.5.dp, Tokens.Selector, Tokens.SmallShape).testTag("guide_focused")
-                else Modifier.background(Tokens.Background).drawBehind { dashedOutline(outline) },
+                else Modifier.background(if (glass) Color.Transparent else Tokens.Background).drawBehind { dashedOutline(outline) },
             )
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
@@ -373,13 +375,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.dashedOutline(color
 @Composable
 private fun ChannelCell(channel: ChannelEntity?, isPlaying: Boolean, showNumber: Boolean, rowFocused: Boolean, width: Dp = GUIDE_CHANNEL_WIDTH, number: Int? = null) {
     val logoOnly = width < 120.dp // phones: a narrow column with just the logo
+    val glass = LocalGlassPanel.current
     Row(
         Modifier
             .width(width)
             .fillMaxHeight()
             .padding(end = 4.dp)
             .clip(Tokens.SmallShape)
-            .background(if (rowFocused) Tokens.Raised else Tokens.Surface)
+            .background(
+                when {
+                    rowFocused -> if (glass) Color.White.copy(alpha = 0.12f) else Tokens.Raised
+                    glass -> Color.White.copy(alpha = 0.07f)
+                    else -> Tokens.Surface
+                },
+            )
             // The playing channel: a green edge on the left.
             .then(if (isPlaying) Modifier.drawBehind { drawRect(Tokens.Live, size = size.copy(width = 3.dp.toPx())) } else Modifier)
             .padding(horizontal = if (logoOnly) 6.dp else 10.dp),
@@ -468,10 +477,12 @@ private fun ProgrammeBlock(
     val hidden = stripWidth * place.hidden
     val past = stopMs <= nowMs
     val live = startMs <= nowMs && nowMs < stopMs
+    val glass = LocalGlassPanel.current
     val bg = when {
         focused -> FOCUSED.compositeOver(Tokens.Background)
-        empty -> Tokens.Background // a gap in the guide: a quiet dashed outline
-        live && highlight == GuideHighlight.ON_AIR -> Color(0xFF0F1A2E)
+        empty -> if (glass) Color.Transparent else Tokens.Background // a gap in the guide: a quiet dashed outline
+        live && highlight == GuideHighlight.ON_AIR -> if (glass) Color(0xFF0F1A2E).copy(alpha = 0.72f) else Color(0xFF0F1A2E)
+        glass -> Color.White.copy(alpha = 0.085f)
         else -> Tokens.Surface
     }
     val played = if (live && !empty && cluster == null) ((nowMs - startMs).toFloat() / (stopMs - startMs).coerceAtLeast(1)).coerceIn(0f, 1f) else 0f

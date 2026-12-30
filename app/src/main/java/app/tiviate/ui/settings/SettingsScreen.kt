@@ -477,29 +477,69 @@ private fun SectionBadge(s: Section, lit: Boolean, size: androidx.compose.ui.uni
     ) { Icon(s.icon, contentDescription = null, tint = if (lit) Tokens.Background else Tokens.Cyan, modifier = Modifier.size(size * 0.56f)) }
 }
 
-/** Phones (design B): the sections as tiles, two a row, each with its current value or what it holds. */
+/** Phones: BitChord-style categorized grouped card list with monochrome white icons, inset dividers, and chevrons. */
 @Composable
 private fun SectionTiles(modifier: Modifier, header: @Composable () -> Unit = {}, results: (@Composable () -> Unit)? = null, onPick: (Section) -> Unit) {
     val graph = LocalGraph.current
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
-    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val groups = remember {
+        listOf(
+            null to listOf(Section.PROFILES, Section.SYNC, Section.GENERAL),
+            "SOURCES & GUIDE" to listOf(Section.PLAYLISTS, Section.GUIDE, Section.SPORTS),
+            "APPEARANCE & PLAYBACK" to listOf(Section.APPEARANCE, Section.PLAYER, Section.RECORDING, Section.REMOTE),
+            "SYSTEM & MORE" to listOf(Section.AI, Section.PARENTAL, Section.API_KEYS, Section.OTHER, Section.ABOUT),
+        )
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         header()
-        // Searching: the matching settings in place of the tiles (the box above keeps the keyboard).
+        // Searching: the matching settings in place of the groups (the box above keeps the keyboard).
         if (results == null) MoveBanner(compact = false, selected = false) { onPick(Section.MOVE) }
-        if (results != null) results() else Section.listed.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { s ->
-                    FocusSurface(onClick = { onPick(s) }, modifier = Modifier.weight(1f).height(104.dp).testTag(s.tag), shape = RoundedCornerShape(22.dp), scale = 1f) {
-                        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            SectionBadge(s, lit = s == Section.GENERAL, size = 36.dp)
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 15.5.sp, fontWeight = FontWeight.Bold))
-                                sectionSummary(s, settings)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = 12.sp)) }
+        if (results != null) {
+            results()
+        } else {
+            groups.forEach { (title, sections) ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (title != null) {
+                        Text(
+                            title,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            style = TextStyle(color = Tokens.TextSecondary.copy(alpha = 0.78f), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                        )
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212)),
+                    ) {
+                        sections.forEachIndexed { idx, s ->
+                            FocusSurface(
+                                onClick = { onPick(s) },
+                                modifier = Modifier.fillMaxWidth().testTag(s.tag),
+                                container = Color.Transparent,
+                                shape = RoundedCornerShape(0.dp),
+                                scale = 1f,
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                                        Icon(s.icon, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(21.dp))
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(s.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Medium))
+                                        sectionSummary(s, settings)?.let {
+                                            Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color(0xFF8E8E93), fontSize = 12.5.sp))
+                                        }
+                                    }
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            if (idx < sections.lastIndex) {
+                                Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                             }
                         }
                     }
                 }
-                if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
     }
@@ -1173,8 +1213,9 @@ private class PanelGeometry {
 @Composable
 internal fun SectionColumn(content: @Composable () -> Unit) {
     val geometry = remember { PanelGeometry() }
-    val panel = Tokens.Surface
-    val line = Tokens.Background
+    val phone = LocalFormFactor.current == FormFactor.PHONE
+    val panel = if (phone) Color(0xFF121212) else Tokens.Surface
+    val line = if (phone) Color.White.copy(alpha = 0.08f) else Tokens.Background
     val top = LocalSectionTop.current
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalRowIcon provides ::settingIcon,
@@ -1183,7 +1224,7 @@ internal fun SectionColumn(content: @Composable () -> Unit) {
     ) { Layout(
         { top?.invoke(); content() },
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 48.dp).drawBehind {
-            val corner = CornerRadius(24.dp.toPx())
+            val corner = CornerRadius(22.dp.toPx())
             geometry.panels.forEach { (top, bottom) -> drawRoundRect(panel, Offset(0f, top), Size(size.width, bottom - top), corner) }
             val inset = 22.dp.toPx()
             geometry.lines.forEach { y -> drawLine(line, Offset(inset, y), Offset(size.width - inset, y), 1.dp.toPx()) }
@@ -1237,21 +1278,35 @@ internal fun SectionColumn(content: @Composable () -> Unit) {
 @Composable
 internal fun Caption(text: String) = Text(text, Modifier.padding(horizontal = 16.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize, lineHeight = 17.sp))
 
-/** A setting showing its current value in a pill; OK moves to the next choice. Its help line, if any, sits under the name. */
+/** A setting showing its current value; BitChord style on phone (muted right-aligned text + chevron, no cyan chip). */
 @Composable
 internal fun ValueRow(label: String, value: String, tag: String, caption: String? = null, swatch: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val badge = app.tiviate.ui.components.LocalRowIcon.current(tag)
+    val phone = LocalFormFactor.current == FormFactor.PHONE
     FocusSurface(onClick = onClick, modifier = Modifier.focusIfTarget(tag).leftTo(app.tiviate.ui.components.LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).testTag(tag), shape = Tokens.RowShape, scale = 1.01f) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             badge?.let { app.tiviate.ui.components.RowIcon(it) }
-            SideOrUnder(Modifier.weight(1f), { app.tiviate.ui.components.RowText(label, caption) }) {
+            if (phone) {
+                app.tiviate.ui.components.RowText(label, caption, Modifier.weight(1f))
                 Row(
-                    Modifier.widthIn(max = 280.dp).background(Tokens.Cyan.copy(alpha = 0.16f).compositeOver(Tokens.Surface), Tokens.PillShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                    Modifier.widthIn(max = 150.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    swatch?.let { Box(Modifier.size(14.dp).background(it, CircleShape)) }
-                    Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    swatch?.let { Box(Modifier.size(12.dp).background(it, CircleShape)) }
+                    Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(18.dp))
+                }
+            } else {
+                SideOrUnder(Modifier.weight(1f), { app.tiviate.ui.components.RowText(label, caption) }) {
+                    Row(
+                        Modifier.widthIn(max = 280.dp).background(Tokens.Cyan.copy(alpha = 0.16f).compositeOver(Tokens.Surface), Tokens.PillShape).padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        swatch?.let { Box(Modifier.size(14.dp).background(it, CircleShape)) }
+                        Text(value, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                    }
                 }
             }
         }
@@ -2502,7 +2557,62 @@ private fun AppearanceSection() {
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
     fun update(transform: (AppSettings) -> AppSettings) = scope.launch { graph.settings.update(transform) }
     SectionColumn {
-        ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
+        if (LocalFormFactor.current == FormFactor.PHONE) {
+            Heading(t("Accent colour"))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                app.tiviate.data.AccentColor.entries.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        row.forEach { accent ->
+                            val selected = settings.accent == accent
+                            val swatchColor = Color(accent.argb)
+                            FocusSurface(
+                                onClick = { update { it.copy(accent = accent) } },
+                                container = Color.Transparent,
+                                shape = RoundedCornerShape(14.dp),
+                                scale = 1f,
+                                modifier = Modifier.weight(1f).testTag("accent_${accent.name.lowercase()}"),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(44.dp)
+                                            .then(
+                                                if (selected) Modifier.border(2.dp, Color.White, CircleShape).padding(3.dp) else Modifier,
+                                            )
+                                            .background(swatchColor, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (selected) {
+                                            Text("✓", style = TextStyle(color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                                        }
+                                    }
+                                    Text(
+                                        accent.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(
+                                            color = if (selected) Color.White else Color(0xFF8E8E93),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        } else {
+            ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
+        }
         ValueRow(t("Background"), settings.backgroundTheme.label, "setting_background") { update { it.copy(backgroundTheme = app.tiviate.data.BackgroundTheme.entries.after(it.backgroundTheme)) } }
         ValueRow(t("Font size"), settings.fontSize.label, "setting_font_size") { update { it.copy(fontSize = app.tiviate.data.FontSize.entries.after(it.fontSize)) } }
         // Reddit (dberthia): the guide's text apart from the rest of the app.
@@ -2515,6 +2625,21 @@ private fun AppearanceSection() {
         if (!settings.solidInfoBar) ValueRow(t("Info bar transparency"), "${settings.infoBarTransparency} %", "setting_info_bar_transparency") { update { it.copy(infoBarTransparency = listOf(0, 20, 40, 60).after(it.infoBarTransparency)) } }
         ToggleRow(t("Animations"), settings.animations, { update { it.copy(animations = !it.animations) } }, tag = "setting_animations")
         ToggleRow(t("Loading spinner"), settings.loadingSpinner, { update { it.copy(loadingSpinner = !it.loadingSpinner) } }, tag = "setting_loading_spinner", caption = t("The spinning wheel while a channel opens or changes."))
+        Heading(t("Navigation Bar"))
+        ValueRow(
+            t("Navigation bar style"),
+            t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
+            "setting_nav_bar_mode",
+        ) {
+            app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
+        }
+        ToggleRow(
+            t("Glass glow"),
+            app.tiviate.ui.phone.NavBarPrefs.glassGlow,
+            { app.tiviate.ui.phone.NavBarPrefs.glassGlow = !app.tiviate.ui.phone.NavBarPrefs.glassGlow },
+            tag = "setting_nav_bar_glow",
+            caption = t("Adds soft light around the floating bar."),
+        )
         Heading(t("Channels"))
         ToggleRow(t("Bigger channel logos"), settings.bigLogos, { update { it.copy(bigLogos = !it.bigLogos) } }, tag = "setting_big_logos")
         ValueRow(t("Logo style"), settings.logoStyle.label, "setting_logo_style") { update { it.copy(logoStyle = app.tiviate.data.LogoStyle.entries.after(it.logoStyle)) } }

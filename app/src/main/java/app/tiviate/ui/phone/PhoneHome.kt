@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -233,22 +234,25 @@ fun PhoneHome() {
                 }.orEmpty()
             }
             LaunchedEffect(found) { vm.loadNowNext(found.mapNotNull { it.epgRef }) }
-            Box(Modifier.weight(1f).fillMaxWidth().background(Tokens.Background)) {
-                if (q.isNotEmpty() && found.isEmpty()) Text(
-                    tf("Nothing found for “%s”", q), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).testTag("phone_channel_search_none"),
-                    style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
-                )
-                LazyColumn(Modifier.fillMaxSize().testTag("phone_channel_search_results"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                    items(found.size, key = { found[it].id }) { i ->
-                        val ch = found[i]
-                        ChannelRow(
-                            channel = ch, isPlaying = ch.stableKey == current?.stableKey, isFavorite = ch.stableKey in favorites,
-                            info = ch.epgRef?.let { vm.nowNext[it] }, now = now, showNumber = settings.showChannelNumbers,
-                            modifier = Modifier.testTag("phone_channel_found_$i"),
-                            onClick = { if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) } },
-                            onLongClick = { sheet = SheetTarget(ch.playlistId, ch, category) },
-                            onLogoClick = { closeSearch(); PhoneHomeView.showProgrammes(ch) },
-                        )
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp).frostedPanel()) {
+                PanelGrabber()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (q.isNotEmpty() && found.isEmpty()) Text(
+                        tf("Nothing found for “%s”", q), modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).testTag("phone_channel_search_none"),
+                        style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
+                    )
+                    LazyColumn(Modifier.fillMaxSize().testTag("phone_channel_search_results"), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                        items(found.size, key = { found[it].id }) { i ->
+                            val ch = found[i]
+                            ChannelRow(
+                                channel = ch, isPlaying = ch.stableKey == current?.stableKey, isFavorite = ch.stableKey in favorites,
+                                info = ch.epgRef?.let { vm.nowNext[it] }, now = now, showNumber = settings.showChannelNumbers,
+                                modifier = Modifier.testTag("phone_channel_found_$i"),
+                                onClick = { if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) } },
+                                onLongClick = { sheet = SheetTarget(ch.playlistId, ch, category) },
+                                onLogoClick = { closeSearch(); PhoneHomeView.showProgrammes(ch) },
+                            )
+                        }
                     }
                 }
             }
@@ -268,6 +272,25 @@ fun PhoneHome() {
             playlistsElsewhere = true,
         )
         val listState = rememberLazyListState()
+        // Drive Adaptive navigation bar compact/expanded state from real scroll direction.
+        LaunchedEffect(listState) {
+            var prevIndex = 0
+            var prevOffset = 0
+            snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                .collect { (index, offset) ->
+                    val scrollingDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 24)
+                    val scrollingUp = index < prevIndex || (index == prevIndex && offset < prevOffset - 16)
+                    if (index == 0 && offset <= 16) {
+                        NavBarPrefs.compact = false
+                    } else if (scrollingDown) {
+                        NavBarPrefs.compact = true
+                    } else if (scrollingUp) {
+                        NavBarPrefs.compact = false
+                    }
+                    prevIndex = index
+                    prevOffset = offset
+                }
+        }
         LaunchedEffect(listState, channels) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
                 .distinctUntilChanged()
@@ -290,44 +313,54 @@ fun PhoneHome() {
             // Marked even at pos 0: otherwise later zaps would keep dragging the list to each new channel.
             openedOnPlaying = true
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Tokens.Background)) {
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .frostedPanel(),
+        ) {
             // Tablets held upright have room for what's on next beside each channel.
             val wide = maxWidth >= 600.dp
             if (channels.itemCount == 0) {
                 Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().testTag("phone_channel_list"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
-                    val ch = channels[index]
-                    val info = ch?.epgRef?.let { vm.nowNext[it] }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ChannelRow(
-                            channel = ch,
-                            isPlaying = ch != null && ch.stableKey == current?.stableKey,
-                            isFavorite = ch != null && ch.stableKey in favorites,
-                            info = info,
-                            now = now,
-                            showNumber = settings.showChannelNumbers,
-                            modifier = Modifier.weight(1f).testTag("phone_channel_$index"),
-                            onClick = {
-                                ch ?: return@ChannelRow
-                                // Tapping the channel already playing goes fullscreen.
-                                if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) }
-                            },
-                            onLongClick = { ch?.let { sheet = SheetTarget(it.playlistId, it, category) } },
-                            onLogoClick = { ch?.let { PhoneHomeView.showProgrammes(it) } },
-                        )
-                        if (wide) {
-                            Text(
-                                info?.next?.let { tf("Next  %s  %s", formatTime(it.startMs), it.title) } ?: "",
-                                modifier = Modifier.width(280.dp).padding(start = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize),
+            Column(Modifier.fillMaxSize()) {
+                PanelGrabber()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
+                ) {
+                    items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
+                        val ch = channels[index]
+                        val info = ch?.epgRef?.let { vm.nowNext[it] }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChannelRow(
+                                channel = ch,
+                                isPlaying = ch != null && ch.stableKey == current?.stableKey,
+                                isFavorite = ch != null && ch.stableKey in favorites,
+                                info = info,
+                                now = now,
+                                showNumber = settings.showChannelNumbers,
+                                modifier = Modifier.weight(1f).testTag("phone_channel_$index"),
+                                onClick = {
+                                    ch ?: return@ChannelRow
+                                    // Tapping the channel already playing goes fullscreen.
+                                    if (ch.stableKey == current?.stableKey && playback.channelKey != null) fullscreen() else watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) }
+                                },
+                                onLongClick = { ch?.let { sheet = SheetTarget(it.playlistId, it, category) } },
+                                onLogoClick = { ch?.let { PhoneHomeView.showProgrammes(it) } },
                             )
+                            if (wide) {
+                                Text(
+                                    info?.next?.let { tf("Next  %s  %s", formatTime(it.startMs), it.title) } ?: "",
+                                    modifier = Modifier.width(280.dp).padding(start = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize),
+                                )
+                            }
                         }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Color.White.copy(alpha = 0.08f)))
                     }
                 }
             }
@@ -369,7 +402,8 @@ private fun ThisChannel(
     }
     var details by remember { mutableStateOf<app.tiviate.ui.guide.FocusBlock?>(null) }
     val other = channel != null && channel.stableKey != playing?.stableKey
-    Column(modifier.background(Tokens.Background)) {
+    Column(modifier.padding(horizontal = 4.dp).frostedPanel()) {
+        PanelGrabber()
         // Which channel this is; another channel than the one playing gets Watch.
         if (channel != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

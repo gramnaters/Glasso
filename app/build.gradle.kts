@@ -30,6 +30,10 @@ android {
         // Google Play builds leave them to Play, and also go without donation links and starting with the TV.
         buildConfigField("boolean", "SELF_UPDATE", (!project.hasProperty("fdroid") && !play).toString())
         buildConfigField("boolean", "PLAY", play.toString())
+        // Optional single-ABI builds: -Pabi=arm64-v8a keeps APKs (and downloads) to one native architecture.
+        providers.gradleProperty("abi").orNull?.let { abi ->
+            ndk { abiFilters.add(abi) }
+        }
     }
     if (project.hasProperty("fdroid")) sourceSets["release"].manifest.srcFile("src/fdroid/AndroidManifest.xml")
     if (play) {
@@ -58,6 +62,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".glasso"
+            resValue("string", "app_name", "Glasso Preview")
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
