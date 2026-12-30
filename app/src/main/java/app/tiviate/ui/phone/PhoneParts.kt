@@ -82,38 +82,65 @@ object PhoneHomeView {
     }
 }
 
+/** Nuvio-inspired Navigation Bar modes, configurable from Settings → Appearance. */
+enum class NavBarMode(val label: String) {
+    ADAPTIVE("Adaptive"),
+    EXPANDED("Always Expanded"),
+    COMPACT("Always Compact"),
+    CLASSIC("Classic"),
+}
+
+object NavBarPrefs {
+    var mode by mutableStateOf(NavBarMode.ADAPTIVE)
+    var glassGlow by mutableStateOf(true)
+}
+
 /**
  * Live, TV guide, Movies, Series, Search and Settings in a floating frosted-glass capsule at the bottom
- * of phone screens, keeping TVphile's original icons with Nuvio Mobile's pill styling.
+ * of phone screens, keeping TVphile's original icons with Nuvio Mobile's pill proportions and glow.
  */
 @Composable
 fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val nav = LocalNavigator.current
+    val mode = NavBarPrefs.mode
+    val glow = NavBarPrefs.glassGlow
+    val isClassic = mode == NavBarMode.CLASSIC
+    val isCompact = mode == NavBarMode.COMPACT
     val glassFill = remember {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF28282C).copy(alpha = 0.76f), Color(0xFF141416).copy(alpha = 0.82f)),
+            listOf(Color(0xFF2E2E34).copy(alpha = 0.62f), Color(0xFF141418).copy(alpha = 0.74f)),
         )
     }
-    val glassRim = remember {
+    val glassRim = remember(glow) {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)),
+            listOf(
+                Color.White.copy(alpha = if (glow) 0.36f else 0.22f),
+                Color.White.copy(alpha = if (glow) 0.14f else 0.08f),
+            ),
         )
     }
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("phone_bottom_bar"),
-        contentAlignment = Alignment.Center,
-    ) {
+    val outerModifier = if (isClassic) {
+        Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).border(0.75.dp, Color.White.copy(alpha = 0.10f)).testTag("phone_bottom_bar")
+    } else {
+        Modifier.fillMaxWidth().padding(horizontal = if (isCompact) 28.dp else 14.dp, vertical = 10.dp).testTag("phone_bottom_bar")
+    }
+    val barModifier = if (isClassic) {
+        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .height(if (isCompact) 58.dp else 66.dp)
+            .background(glassFill, CircleShape)
+            .border(1.dp, glassRim, CircleShape)
+            .padding(4.dp)
+    }
+    Box(outerModifier, contentAlignment = Alignment.Center) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .background(glassFill, CircleShape)
-                .border(1.dp, glassRim, CircleShape)
-                .padding(4.dp),
+            barModifier,
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarItem(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
+            BarItem(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live", showLabel = !isCompact) {
                 PhoneHomeView.current = PhoneView.CHANNELS
                 if (!onHome) nav.replaceAll(Screen.Player)
             }
@@ -121,7 +148,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             val graph = app.tiviate.ui.LocalGraph.current
             val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
             if (guideOn || selected == PhoneTab.GUIDE) {
-                BarItem(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide") {
+                BarItem(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide", showLabel = !isCompact) {
                     PhoneHomeView.current = PhoneView.GUIDE
                     if (!onHome) nav.replaceAll(Screen.Player)
                 }
@@ -130,7 +157,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
             val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
             if (library > 0 || selected == PhoneTab.LIBRARY) {
-                BarItem(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library") {
+                BarItem(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library", showLabel = !isCompact) {
                     app.tiviate.ui.library.LibraryTab.series = false
                     if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
                 }
@@ -138,7 +165,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             // Series beside Movies (report #159, sofiane): the same Movies & Series screen, on its Series tab.
             val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
             if (series > 0 || selected == PhoneTab.SERIES) {
-                BarItem(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series") {
+                BarItem(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series", showLabel = !isCompact) {
                     app.tiviate.ui.library.LibraryTab.series = true
                     if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
                 }
@@ -147,24 +174,24 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
             val kids by graph.profiles.kidsOn.collectAsState(initial = false)
             if (aiOn && !kids) {
-                BarItem(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask") { nav.push(Screen.Assistant) }
+                BarItem(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask", showLabel = !isCompact) { nav.push(Screen.Assistant) }
             }
             // Tabs like the others (owner, 15 Dec: the bar stays on Search and Settings): lit there, and Back goes to Live.
-            BarItem(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search") {
+            BarItem(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search", showLabel = !isCompact) {
                 if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
             }
-            BarItem(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings") {
+            BarItem(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings", showLabel = !isCompact) {
                 if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
             }
         }
     }
 }
 
-// Nuvio Mobile pill item: soft neutral white active pill with TVphile's original icon and compact single-line label.
+// Nuvio Mobile pill item with 24.dp TVphile icons and optional compact single-line label.
 @Composable
-private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val activeBg = if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent
-    val activeBorder = if (selected) Modifier.border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape) else Modifier
+private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, showLabel: Boolean = true, onClick: () -> Unit) {
+    val activeBg = if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent
+    val activeBorder = if (selected) Modifier.border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape) else Modifier
     val tint = if (selected) Color.White else Color.White.copy(alpha = 0.68f)
     FocusSurface(
         onClick = onClick,
@@ -178,13 +205,15 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            Text(
-                label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(color = tint, fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-            )
+            Icon(icon, contentDescription = if (showLabel) null else label, tint = tint, modifier = Modifier.size(24.dp))
+            if (showLabel) {
+                Text(
+                    label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = tint, fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                )
+            }
         }
     }
 }

@@ -2555,6 +2555,21 @@ private fun AppearanceSection() {
         if (!settings.solidInfoBar) ValueRow(t("Info bar transparency"), "${settings.infoBarTransparency} %", "setting_info_bar_transparency") { update { it.copy(infoBarTransparency = listOf(0, 20, 40, 60).after(it.infoBarTransparency)) } }
         ToggleRow(t("Animations"), settings.animations, { update { it.copy(animations = !it.animations) } }, tag = "setting_animations")
         ToggleRow(t("Loading spinner"), settings.loadingSpinner, { update { it.copy(loadingSpinner = !it.loadingSpinner) } }, tag = "setting_loading_spinner", caption = t("The spinning wheel while a channel opens or changes."))
+        Heading(t("Navigation Bar"))
+        ValueRow(
+            t("Navigation bar style"),
+            t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
+            "setting_nav_bar_mode",
+        ) {
+            app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
+        }
+        ToggleRow(
+            t("Glass glow"),
+            app.tiviate.ui.phone.NavBarPrefs.glassGlow,
+            { app.tiviate.ui.phone.NavBarPrefs.glassGlow = !app.tiviate.ui.phone.NavBarPrefs.glassGlow },
+            tag = "setting_nav_bar_glow",
+            caption = t("Adds soft light around the floating bar."),
+        )
         Heading(t("Channels"))
         ToggleRow(t("Bigger channel logos"), settings.bigLogos, { update { it.copy(bigLogos = !it.bigLogos) } }, tag = "setting_big_logos")
         ValueRow(t("Logo style"), settings.logoStyle.label, "setting_logo_style") { update { it.copy(logoStyle = app.tiviate.data.LogoStyle.entries.after(it.logoStyle)) } }
