@@ -108,19 +108,19 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val isCompact = mode == NavBarMode.COMPACT
     val glassFill = remember {
         androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(Color(0xFF2E2E34).copy(alpha = 0.62f), Color(0xFF141418).copy(alpha = 0.74f)),
+            listOf(Color(0xFF26262C).copy(alpha = 0.28f), Color(0xFF141418).copy(alpha = 0.36f)),
         )
     }
     val glassRim = remember(glow) {
         androidx.compose.ui.graphics.Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (glow) 0.36f else 0.22f),
-                Color.White.copy(alpha = if (glow) 0.14f else 0.08f),
+                Color.White.copy(alpha = if (glow) 0.34f else 0.20f),
+                Color.White.copy(alpha = if (glow) 0.12f else 0.06f),
             ),
         )
     }
     val outerModifier = if (isClassic) {
-        Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).border(0.75.dp, Color.White.copy(alpha = 0.10f)).testTag("phone_bottom_bar")
+        Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).testTag("phone_bottom_bar")
     } else {
         Modifier.fillMaxWidth().padding(horizontal = if (isCompact) 28.dp else 14.dp, vertical = 10.dp).testTag("phone_bottom_bar")
     }
@@ -129,10 +129,10 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     } else {
         Modifier
             .fillMaxWidth()
-            .height(if (isCompact) 58.dp else 66.dp)
+            .height(if (isCompact) 56.dp else 64.dp)
             .background(glassFill, CircleShape)
             .border(1.dp, glassRim, CircleShape)
-            .padding(4.dp)
+            .padding(5.dp)
     }
     Box(outerModifier, contentAlignment = Alignment.Center) {
         Row(

@@ -6,6 +6,9 @@ on:
       - "preview/**"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug:
     runs-on: ubuntu-latest
@@ -25,9 +28,15 @@ jobs:
       - name: Build Debug APK
         run: bash gradlew :app:assembleDebug --no-daemon
 
-      - name: Upload Preview APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Glasso-Preview-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
+      - name: Rename Preview APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Glasso-Preview-debug.apk
+
+      - name: Publish Raw APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="preview-${{ github.run_number }}"
+          gh release create "$TAG" Glasso-Preview-debug.apk \
+            --title "Glasso Preview #${{ github.run_number }}" \
+            --notes "Raw debug APK (\`app.tiviate.glasso\` — installs side-by-side as **Glasso Preview**)." \
+            --latest
