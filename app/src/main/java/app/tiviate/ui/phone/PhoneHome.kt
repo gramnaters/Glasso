@@ -380,7 +380,7 @@ fun PhoneHome() {
     }
     if (!typingState) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            PhoneBottomBar(if (view == PhoneView.GUIDE) PhoneTab.GUIDE else PhoneTab.LIVE, onHome = true)
+            PhoneBottomBar(if (PhoneHomeView.current == PhoneView.GUIDE) PhoneTab.GUIDE else PhoneTab.LIVE, onHome = true)
         }
     }
     }
