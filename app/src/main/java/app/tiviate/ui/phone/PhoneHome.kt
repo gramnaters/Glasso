@@ -127,10 +127,12 @@ fun PhoneHome() {
     var pickingPlaylist by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val hazeState = remember { HazeState() }
+    val liquidBackdrop = rememberNuvioBackdrop()
     var typingState by remember { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalSheetTop provides videoBottom,
         LocalHazeState provides hazeState,
+        LocalLiquidBackdrop provides liquidBackdrop,
     ) {
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().testTag("phone_home")) {
@@ -337,7 +339,7 @@ fun PhoneHome() {
                 PanelGrabber()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(state = hazeState).testTag("phone_channel_list"),
+                    modifier = Modifier.weight(1f).fillMaxWidth().nuvioBackdropSource(liquidBackdrop).hazeSource(state = hazeState).testTag("phone_channel_list"),
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 92.dp),
                 ) {
                     items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->

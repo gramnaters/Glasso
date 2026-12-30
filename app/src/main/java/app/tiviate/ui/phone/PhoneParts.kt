@@ -186,7 +186,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             }
         }
     } else {
-        val hazeState = LocalHazeState.current
         Box(
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
@@ -195,8 +194,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .clip(CircleShape)
-                    .morpheHaze(hazeState)
                     .glassCapsule(glow)
                     .padding(5.dp),
             ) {
