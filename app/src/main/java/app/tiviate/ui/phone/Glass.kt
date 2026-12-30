@@ -26,19 +26,38 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * Morphe-style frosted glass, copied from the shared glass UI in MorpheApp/morphe-patches:
- * a smoky translucent fill, a soft sheen falling from the top, a rim lit from outside (brighter at the
- * rounded ends), a dark bevel just inside it and a soft shadow below. No copy of the content behind is
- * made, so the tint and gradients give the frosted look without the cost of a backdrop pass.
+ * real GPU backdrop blur via Haze (RenderEffect on Android 12+), smoky translucent fill, soft sheen
+ * falling from the top, rim lit from outside (brighter at the rounded ends), dark bevel just inside
+ * it and a soft shadow below.
  */
 private val GlassFill = Brush.verticalGradient(
-    listOf(Color(0xFF2C2D34).copy(alpha = 0.44f), Color(0xFF111216).copy(alpha = 0.56f)),
+    listOf(Color(0xFF2C2D34).copy(alpha = 0.34f), Color(0xFF111216).copy(alpha = 0.46f)),
 )
 private val GlassSheen = Brush.verticalGradient(
     listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
 )
+
+/** Shared HazeState provided by screens that float the frosted glass navigation capsule over scrolling content. */
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/** Real GPU backdrop blur style mirroring Morphe's GlassBackdrop.java (vivid smoky frost). */
+val MorpheHazeStyle = HazeStyle(
+    backgroundColor = Color(0xFF111216),
+    tints = listOf(HazeTint(Color(0xFF24252D).copy(alpha = 0.36f))),
+    blurRadius = 26.dp,
+    noiseFactor = 0.04f,
+)
+
+/** Applies live Haze backdrop blur when [state] is non-null. */
+fun Modifier.morpheHaze(state: HazeState?, style: HazeStyle = MorpheHazeStyle): Modifier =
+    if (state != null) this.hazeEffect(state = state, style = style) else this
 
 /** True inside a frosted sheet on phone, where guide rows and tiles turn translucent so the glass shows through. */
 val LocalGlassPanel = staticCompositionLocalOf { false }
