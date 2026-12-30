@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -124,7 +126,13 @@ fun PhoneHome() {
     var videoBottom by remember { mutableStateOf(0.dp) }
     var pickingPlaylist by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.components.LocalSheetTop provides videoBottom) {
+    val hazeState = remember { HazeState() }
+    var typingState by remember { mutableStateOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(
+        app.tiviate.ui.components.LocalSheetTop provides videoBottom,
+        LocalHazeState provides hazeState,
+    ) {
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().testTag("phone_home")) {
         // ---- Video ----
         var controls by remember { mutableStateOf(false) }
@@ -329,8 +337,8 @@ fun PhoneHome() {
                 PanelGrabber()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(state = hazeState).testTag("phone_channel_list"),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 92.dp),
                 ) {
                     items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
                         val ch = channels[index]
@@ -368,8 +376,13 @@ fun PhoneHome() {
         }
         // Typing a channel's name: the keyboard's room goes to the results, not to the tabs riding up on it.
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        val typing = searching && androidx.compose.foundation.layout.WindowInsets.isImeVisible
-        if (!typing) PhoneBottomBar(if (view == PhoneView.GUIDE) PhoneTab.GUIDE else PhoneTab.LIVE, onHome = true)
+        typingState = searching && androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    }
+    if (!typingState) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            PhoneBottomBar(if (view == PhoneView.GUIDE) PhoneTab.GUIDE else PhoneTab.LIVE, onHome = true)
+        }
+    }
     }
     sheet?.let { s -> ChannelSheet(s, onClose = { sheet = null }, onMessage = vm::showToast, onProgrammes = s.channel?.let { c -> { PhoneHomeView.showProgrammes(c) } }) }
     if (pickingPlaylist) PlaylistPicker(playlists, playlist?.id, { vm.switchPlaylist(it.id) }) { pickingPlaylist = false }
