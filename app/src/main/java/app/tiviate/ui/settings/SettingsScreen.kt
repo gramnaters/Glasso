@@ -7,8 +7,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.first
@@ -62,6 +60,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -213,7 +212,6 @@ fun SettingsScreen(playInSettings: Boolean) {
     // stopped drawing the background, so the video showed through Settings for a moment (Reddit, Cool_Preference4053).
     val current by graph.player.current.collectAsStateWithLifecycle()
     var videoRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val settingsHaze = remember { HazeState() }
     val withVideo = playInSettings && current != null
     // A row the search named that this device doesn't show: forgotten, so it can't take the focus later on.
     val target = SettingsMemory.target.value
@@ -351,6 +349,7 @@ private val LocalSectionTop = androidx.compose.runtime.compositionLocalOf<(@Comp
  */
 @Composable
 private fun PhoneSettings() {
+    val settingsHaze = remember { HazeState() }
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SettingsMemory.section.takeIf { SettingsMemory.jump } ?: SettingsMemory.phoneOpen) }
     SettingsMemory.jump = false
     androidx.compose.runtime.SideEffect { SettingsMemory.phoneOpen = open }
@@ -1348,29 +1347,46 @@ internal fun <T> DropdownValueRow(
     var expanded by remember { mutableStateOf(false) }
     Box {
         ValueRow(label, value, tag, caption, swatch) { expanded = true }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            containerColor = Tokens.Raised,
-        ) {
-            options.forEach { option ->
-                val isSelected = option == selected
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            optionLabel(option),
-                            color = if (isSelected) Tokens.Cyan else Tokens.Text,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    },
-                    leadingIcon = if (isSelected) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp)) }
-                    } else null,
-                )
+        if (expanded) {
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.TopStart,
+                onDismissRequest = { expanded = false },
+            ) {
+                Column(
+                    Modifier
+                        .width(248.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Tokens.Raised)
+                        .border(1.dp, Tokens.Outline, RoundedCornerShape(18.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(6.dp),
+                ) {
+                    options.forEach { option ->
+                        val isSelected = option == selected
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    expanded = false
+                                    onSelect(option)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                optionLabel(option),
+                                modifier = Modifier.weight(1f),
+                                color = if (isSelected) Tokens.Cyan else Tokens.Text,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            if (isSelected) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
