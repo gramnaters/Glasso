@@ -315,8 +315,21 @@ fun GroupChips(
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
         FocusSurface(
             onClick = { listOpen = true },
-            modifier = Modifier.padding(start = 12.dp).height(44.dp).border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape).testTag("phone_groups_list"),
-            container = Color.White.copy(alpha = 0.08f), shape = Tokens.PillShape, scale = 1f,
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .height(44.dp)
+                .nuvioCardGlass(
+                    shape = Tokens.PillShape,
+                    tint = Color.White.copy(alpha = 0.08f),
+                    fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
+                    blurRadius = 16.dp,
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape)
+                .testTag("phone_groups_list"),
+            container = Color.Transparent,
+            focusedContainer = Color.White.copy(alpha = 0.20f),
+            shape = Tokens.PillShape,
+            scale = 1f,
         ) {
             Row(Modifier.align(Alignment.Center).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))

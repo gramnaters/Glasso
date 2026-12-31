@@ -2754,7 +2754,7 @@ private fun AppearanceSection() {
             }
         } else {
             ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) {
-                val next = app.tiviate.data.AccentColor.entries.after(it.accent)
+                val next = app.tiviate.data.AccentColor.entries.after(settings.accent)
                 app.tiviate.ui.theme.ThemeState.accent = androidx.compose.ui.graphics.Color(next.argb)
                 update { it.copy(accent = next) }
             }

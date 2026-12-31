@@ -43,7 +43,13 @@ object ThemeState {
     var guideLogosFirst by mutableStateOf(false)
     var bigLogos by mutableStateOf(false)
 
+    private var lastAppliedSettings: AppSettings? = null
+
     fun apply(s: AppSettings) {
+        // Appearance controls update ThemeState immediately for feedback while the database write is in flight.
+        // Reapplying the previous snapshot on the resulting recomposition would undo that optimistic change.
+        if (lastAppliedSettings == s) return
+        lastAppliedSettings = s
         loadingSpinner = s.loadingSpinner
         guideLogosFirst = s.guideLogosFirst
         bigLogos = s.bigLogos
