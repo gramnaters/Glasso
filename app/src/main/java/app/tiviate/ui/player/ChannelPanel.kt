@@ -79,6 +79,7 @@ import app.tiviate.ui.components.ProgressLine
 import app.tiviate.ui.components.formatTime
 import app.tiviate.ui.components.progressOf
 import app.tiviate.ui.components.rememberNow
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.theme.Tokens
 import app.tiviate.ui.components.RemoteImage
 import androidx.compose.ui.layout.ContentScale
@@ -312,7 +313,12 @@ fun ChannelPanel(
             Modifier
                 .width(if (descriptionUnderVideo) screenWidth * PreviewLayout.CHANNELS else 400.dp)
                 .fillMaxHeight()
-                .background(panelBackground())
+                .nuvioCardGlass(
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.30f),
+                    fallback = panelBackground(),
+                    blurRadius = 24.dp,
+                )
                 .padding(top = 24.dp, start = 16.dp, end = 12.dp)
                 .testTag("channel_panel"),
         ) {
@@ -476,7 +482,13 @@ private fun androidx.compose.foundation.layout.RowScope.DescriptionUnderVideo(p:
         Column(
             Modifier.align(Alignment.TopEnd).padding(top = top, end = Tokens.SafeMargin, bottom = Tokens.SafeMargin)
                 .width(minOf(maxWidth - Tokens.SafeMargin, width))
-                .background(panelBackground(), RoundedCornerShape(16.dp)).padding(18.dp).testTag("channel_programme_about_wide"),
+                .nuvioCardGlass(
+                    shape = RoundedCornerShape(16.dp),
+                    tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.30f),
+                    fallback = panelBackground(),
+                    blurRadius = 22.dp,
+                )
+                .padding(18.dp).testTag("channel_programme_about_wide"),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (p != null) {
@@ -535,7 +547,15 @@ private fun ProgrammeColumn(
     var focusedHere by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = focusedHere) { onLeft() }
     Column(
-        Modifier.width(width).fillMaxHeight().background(panelBackground())
+        Modifier
+            .width(width)
+            .fillMaxHeight()
+            .nuvioCardGlass(
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.30f),
+                fallback = panelBackground(),
+                blurRadius = 24.dp,
+            )
             // A thin line between the channels and this channel's programmes.
             .drawBehind { drawLine(Tokens.Outline, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(0f, size.height), 1.dp.toPx()) }
             .padding(top = 24.dp, start = 12.dp, end = 16.dp, bottom = 16.dp)
@@ -701,7 +721,15 @@ internal fun ChannelRow(
 private fun DetailsCard(channel: ChannelEntity, info: NowNext?, now: Long, showDescription: Boolean, modifier: Modifier, badges: List<String> = emptyList()) {
     Box(modifier.fillMaxHeight().padding(Tokens.SafeMargin).testTag("channel_details"), contentAlignment = Alignment.BottomEnd) {
         Column(
-            Modifier.width(440.dp).background(panelBackground(), RoundedCornerShape(22.dp)).padding(20.dp),
+            Modifier
+                .width(440.dp)
+                .nuvioCardGlass(
+                    shape = RoundedCornerShape(22.dp),
+                    tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.30f),
+                    fallback = panelBackground(),
+                    blurRadius = 24.dp,
+                )
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val p = info?.now

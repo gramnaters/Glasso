@@ -89,6 +89,7 @@ import app.tiviate.data.db.ChannelEntity
 import app.tiviate.player.PlaybackState
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.rememberNow
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.theme.Tokens
 
 /** One card in the options row: what it is, and its current value (e.g. "Audio" · "Hindi · Stereo"). */
@@ -192,8 +193,16 @@ fun OptionsPanel(
                         onClick = { onUse(o.tag); o.onClick() },
                         modifier = (if (o.tag == options[start].tag) Modifier.focusRequester(focus) else Modifier).focusRequester(cardFocus.getValue(o.tag))
                             .onFocusChanged { if (it.isFocused) { focusedCard = i; focusedTag = o.tag } }
-                            .width(tileWidth).height(76.dp).testTag(o.tag),
-                        container = Tokens.Raised.copy(alpha = 0.85f),
+                            .width(tileWidth).height(76.dp)
+                            .nuvioCardGlass(
+                                shape = Tokens.SmallShape,
+                                tint = Color.White.copy(alpha = 0.08f),
+                                fallback = Tokens.Raised.copy(alpha = 0.92f),
+                                blurRadius = 16.dp,
+                            )
+                            .testTag(o.tag),
+                        container = Color.Transparent,
+                        focusedContainer = Color.White.copy(alpha = 0.20f),
                         shape = Tokens.SmallShape,
                     ) {
                         Column(
