@@ -547,10 +547,10 @@ private fun NowStrip(vm: PlayerViewModel, now: Long, source: String? = null, des
 private fun RoundButton(
     icon: ImageVector,
     label: String,
-    onClick: () -> Unit,
     buttonSize: androidx.compose.ui.unit.Dp = 52.dp,
     iconSize: androidx.compose.ui.unit.Dp = 27.dp,
     primary: Boolean = false,
+    onClick: () -> Unit,
 ) {
     FocusSurface(
         onClick = onClick,

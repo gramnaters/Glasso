@@ -242,7 +242,7 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
                                     refractionHeight = 10.dp,
                                     refractionAmount = 16.dp,
                                 )
-                                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                .border(1.dp, Tokens.Cyan.copy(alpha = 0.42f), CircleShape)
                         } else {
                             Modifier
                         },
