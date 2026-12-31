@@ -3,6 +3,9 @@ package app.tiviate.ui.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +65,7 @@ val LocalNuvioAmbientBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 class NuvioBackdrop internal constructor(
     internal val graphicsLayer: GraphicsLayer,
 ) : Backdrop {
-    internal var sourceCoordinates: LayoutCoordinates? = null
+    internal var sourceCoordinates: LayoutCoordinates? by mutableStateOf(null)
 
     override val isCoordinatesDependent: Boolean = true
 
@@ -150,6 +153,7 @@ private class NuvioBackdropSourceNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         backdrop.sourceCoordinates = if (coordinates.isAttached) coordinates else null
+        invalidateDraw()
     }
 
     override fun onDetach() {

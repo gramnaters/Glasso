@@ -4,6 +4,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.foundation.layout.isImeVisible
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.scrollBy
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import app.tiviate.ui.glass.nuvioBackdropSource
+import app.tiviate.ui.glass.nuvioCardGlass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -168,21 +171,51 @@ fun PhoneHome() {
                 playback.isBuffering -> Spinner(40.dp)
             }
             if (controls && playback.channelKey != null) {
-                Row(
-                    Modifier.fillMaxSize().background(Tokens.Scrim),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.34f),
+                                    Color.Transparent,
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.46f),
+                                ),
+                            ),
+                        ),
                 ) {
-                    RoundButton(Icons.Rounded.SkipPrevious, t("Previous channel")) { touched(); vm.zap(forward = false) }
-                    RoundButton(if (playback.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (playback.isPaused) t("Play") else t("Pause")) { touched(); vm.togglePause() }
-                    RoundButton(Icons.Rounded.SkipNext, t("Next channel")) { touched(); vm.zap(forward = true) }
-                    // GitHub #87: a frozen stream starts again without zapping away and back.
-                    RoundButton(Icons.Rounded.Refresh, t("Reload")) { touched(); graph.player.retry() }
-                    RoundButton(Icons.Rounded.Tune, t("Options")) {
-                        // The full player options (audio, subtitles, display, zoom, sleep…) as on TV, in fullscreen.
-                        vm.open(app.tiviate.ui.player.Overlay.Options)
-                        fullscreen()
+                    // Secondary actions stay in the top corner, YouTube-style, instead of competing with transport.
+                    Row(
+                        Modifier.align(Alignment.TopEnd).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // GitHub #87: a frozen stream starts again without zapping away and back.
+                        RoundButton(Icons.Rounded.Refresh, t("Reload"), buttonSize = 40.dp, iconSize = 21.dp) { touched(); graph.player.retry() }
+                        RoundButton(Icons.Rounded.Tune, t("Options"), buttonSize = 40.dp, iconSize = 21.dp) {
+                            touched()
+                            // The full player options (audio, subtitles, display, zoom, sleep…) as on TV, in fullscreen.
+                            vm.open(app.tiviate.ui.player.Overlay.Options)
+                            fullscreen()
+                        }
+                        RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen"), buttonSize = 40.dp, iconSize = 21.dp) { touched(); fullscreen() }
                     }
-                    RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen")) { fullscreen() }
+                    Row(
+                        Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.spacedBy(30.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RoundButton(Icons.Rounded.SkipPrevious, t("Previous channel"), buttonSize = 48.dp, iconSize = 25.dp) { touched(); vm.zap(forward = false) }
+                        RoundButton(
+                            if (playback.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            if (playback.isPaused) t("Play") else t("Pause"),
+                            buttonSize = 66.dp,
+                            iconSize = 36.dp,
+                            primary = true,
+                        ) { touched(); vm.togglePause() }
+                        RoundButton(Icons.Rounded.SkipNext, t("Next channel"), buttonSize = 48.dp, iconSize = 25.dp) { touched(); vm.zap(forward = true) }
+                    }
                 }
                 // Films and rewindable live channels: the seek bar along the bottom of the video. From the archive, its
                 // Live button plays the channel live again (Sofiane: Go to Live on the progress bar).
@@ -511,8 +544,32 @@ private fun NowStrip(vm: PlayerViewModel, now: Long, source: String? = null, des
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, container = Tokens.Scrim, shape = Tokens.PillShape, scale = 1f) {
-        Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.padding(12.dp).size(30.dp))
+private fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    buttonSize: androidx.compose.ui.unit.Dp = 52.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 27.dp,
+    primary: Boolean = false,
+) {
+    FocusSurface(
+        onClick = onClick,
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.22f),
+        shape = CircleShape,
+        scale = 1.06f,
+        modifier = Modifier
+            .size(buttonSize)
+            .nuvioCardGlass(
+                shape = CircleShape,
+                tint = if (primary) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.24f),
+                fallback = if (primary) Color(0xCC232A36) else Color(0x99080B12),
+                blurRadius = 20.dp,
+            )
+            .border(1.dp, Color.White.copy(alpha = if (primary) 0.24f else 0.12f), CircleShape),
+    ) {
+        Box(Modifier.size(buttonSize), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(iconSize))
+        }
     }
 }

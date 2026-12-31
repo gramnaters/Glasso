@@ -81,16 +81,29 @@ val LocalGlassPanel = staticCompositionLocalOf { false }
 @Composable
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
-    val rim = remember {
+    val haze = LocalHazeState.current
+    val fill = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.03f)),
+            listOf(Color(0xFF2A3040).copy(alpha = 0.22f), Color(0xFF0B0E16).copy(alpha = 0.46f)),
         )
     }
-    // Home/guide panels are themselves inside the screen-content backdrop source, so they use the
-    // background-only ambient layer rather than the nav/content backdrop (which would self-capture).
-    val panelBackdrop = LocalNuvioAmbientBackdrop.current
+    val sheen = remember {
+        Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+            startY = 0f,
+            endY = 180f,
+        )
+    }
+    val rim = remember {
+        Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)),
+        )
+    }
     return this
-        .nuvioSheetGlass(shape = shape, backdrop = panelBackdrop)
+        .clip(shape)
+        .morpheHaze(haze, MorphePanelHazeStyle)
+        .background(fill, shape)
+        .background(sheen, shape)
         .border(1.dp, rim, shape)
 }
 

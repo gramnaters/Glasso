@@ -165,7 +165,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         })
     }
 
-    val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val barSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(
         dampingRatio = 0.78f,
         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
@@ -189,7 +188,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         }
     } else {
         val hazeState = LocalHazeState.current
-        val navBackdrop = app.tiviate.ui.glass.LocalNuvioBackdrop.current
         Box(
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
@@ -201,35 +199,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .glassCapsule(glow)
                     .padding(vertical = 4.dp),
             ) {
-                val tabWidth = maxWidth / items.size.coerceAtLeast(1)
-                // Nuvio's selected destination is a compact circular lens around the icon, not a full-height pill.
-                // Glasso can have seven destinations, so keep the lens inside each tab on narrow screens.
-                val lensSize = (tabWidth - 8.dp).coerceIn(42.dp, if (isCompact) 48.dp else 58.dp)
-                val lensY = if (isCompact) 0.dp else (-8).dp
-                val indicatorX by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = tabWidth * activeIndex + (tabWidth - lensSize) / 2,
-                    animationSpec = androidx.compose.animation.core.tween(
-                        220,
-                        easing = androidx.compose.animation.core.LinearOutSlowInEasing,
-                    ),
-                    label = "navLensSlide",
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = indicatorX, y = lensY)
-                        .size(lensSize)
-                        .nuvioGlassSurface(
-                            backdrop = navBackdrop,
-                            shape = CircleShape,
-                            tint = Color.White.copy(alpha = 0.14f),
-                            fallback = Color.White.copy(alpha = 0.22f),
-                            blurRadius = 18.dp,
-                            refractionHeight = 12.dp,
-                            refractionAmount = 18.dp,
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-                )
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->
                         BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = !isCompact, isClassic = false, onClick = entry.onClick)
@@ -256,12 +225,36 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                icon,
-                contentDescription = if (showLabel) null else label,
-                tint = tint,
-                modifier = Modifier.size(if (isClassic) 23.dp else if (showLabel) 27.dp else 24.dp),
-            )
+            val iconBox = if (showLabel) 50.dp else 46.dp
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(iconBox)
+                    .then(
+                        if (selected && !isClassic) {
+                            Modifier
+                                .nuvioGlassSurface(
+                                    backdrop = app.tiviate.ui.glass.LocalNuvioBackdrop.current,
+                                    shape = CircleShape,
+                                    tint = Color.White.copy(alpha = 0.16f),
+                                    fallback = Color.White.copy(alpha = 0.24f),
+                                    blurRadius = 16.dp,
+                                    refractionHeight = 10.dp,
+                                    refractionAmount = 16.dp,
+                                )
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = if (showLabel) null else label,
+                    tint = tint,
+                    modifier = Modifier.size(if (isClassic) 23.dp else if (showLabel) 26.dp else 23.dp),
+                )
+            }
             if (showLabel) {
                 Text(
                     label,

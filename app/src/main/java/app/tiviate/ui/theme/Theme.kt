@@ -5,7 +5,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +28,9 @@ private val typography = Typography(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TiviateTheme(settings: AppSettings = AppSettings(), content: @Composable () -> Unit) {
-    SideEffect { ThemeState.apply(settings) }
+    // Apply only when the persisted settings snapshot changes. Applying in SideEffect on every recomposition could
+    // overwrite the optimistic accent/background state before DataStore emits the update.
+    LaunchedEffect(settings) { ThemeState.apply(settings) }
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(settings.language) { app.tiviate.ui.I18n.use(context, settings.language) }
     val colors = darkColorScheme(
