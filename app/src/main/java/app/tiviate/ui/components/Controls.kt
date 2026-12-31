@@ -400,7 +400,7 @@ fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(width = 50.dp, height = 30.dp)
-            .background(if (checked) Color(0xFF2BD466) else Color(0xFF2C2C2E), Tokens.PillShape),
+            .background(if (checked) Tokens.Cyan else Color(0xFF2C2C2E), Tokens.PillShape),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(

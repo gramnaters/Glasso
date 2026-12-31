@@ -203,7 +203,8 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             ) {
                 val tabWidth = maxWidth / items.size.coerceAtLeast(1)
                 // Nuvio's selected destination is a compact circular lens around the icon, not a full-height pill.
-                val lensSize = if (isCompact) 50.dp else 58.dp
+                // Glasso can have seven destinations, so keep the lens inside each tab on narrow screens.
+                val lensSize = (tabWidth - 8.dp).coerceIn(42.dp, if (isCompact) 48.dp else 58.dp)
                 val lensY = if (isCompact) 0.dp else (-8).dp
                 val indicatorX by androidx.compose.animation.core.animateDpAsState(
                     targetValue = tabWidth * activeIndex + (tabWidth - lensSize) / 2,
