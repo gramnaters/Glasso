@@ -118,6 +118,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1304,7 +1305,14 @@ internal fun Caption(text: String) = Text(text, Modifier.padding(horizontal = 16
 internal fun ValueRow(label: String, value: String, tag: String, caption: String? = null, swatch: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     val badge = app.tiviate.ui.components.LocalRowIcon.current(tag)
     val phone = LocalFormFactor.current == FormFactor.PHONE
-    FocusSurface(onClick = onClick, modifier = Modifier.focusIfTarget(tag).leftTo(app.tiviate.ui.components.LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).testTag(tag), shape = Tokens.RowShape, scale = 1.01f) {
+    FocusSurface(
+        onClick = onClick,
+        modifier = Modifier.focusIfTarget(tag).leftTo(app.tiviate.ui.components.LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).testTag(tag),
+        shape = Tokens.RowShape,
+        scale = 1.01f,
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.10f),
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             badge?.let { app.tiviate.ui.components.RowIcon(it) }
             if (phone) {
@@ -1351,44 +1359,86 @@ internal fun <T> DropdownValueRow(
     swatch: androidx.compose.ui.graphics.Color? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        ValueRow(label, value, tag, caption, swatch) { expanded = true }
-        if (expanded) {
-            androidx.compose.ui.window.Popup(
-                alignment = Alignment.TopStart,
-                onDismissRequest = { expanded = false },
+    ValueRow(label, value, tag, caption, swatch) { expanded = true }
+    if (expanded) {
+        // A dedicated modal selector window (Bitchord-style sub-page): the old anchored Popup could be clipped by
+        // settings rows and felt like a context menu rather than a settings destination.
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { expanded = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.64f))
+                    .clickable { expanded = false },
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 Column(
                     Modifier
-                        .width(248.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Tokens.Raised)
-                        .border(1.dp, Tokens.Outline, RoundedCornerShape(18.dp))
-                        .verticalScroll(rememberScrollState())
-                        .padding(6.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 18.dp)
+                        .navigationBarsPadding()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Tokens.Surface)
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                        .clickable { }
+                        .padding(16.dp),
                 ) {
-                    options.forEach { option ->
-                        val isSelected = option == selected
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(label, style = TextStyle(color = Tokens.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold))
+                            Text(value, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                        }
+                        FocusSurface(
+                            onClick = { expanded = false },
+                            shape = CircleShape,
+                            scale = 1f,
+                            container = Tokens.Raised,
+                            modifier = Modifier.size(42.dp).testTag("${tag}_close"),
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("✕", color = Tokens.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .padding(top = 12.dp)
+                            .heightIn(max = 560.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        options.forEach { option ->
+                            val isSelected = option == selected
+                            FocusSurface(
+                                onClick = {
                                     expanded = false
                                     onSelect(option)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("${tag}_option_${optionLabel(option)}"),
+                                shape = RoundedCornerShape(16.dp),
+                                scale = 1.01f,
+                                container = if (isSelected) Tokens.Cyan.copy(alpha = 0.14f) else Tokens.Raised,
+                                focusedContainer = Color.White.copy(alpha = 0.16f),
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        optionLabel(option),
+                                        modifier = Modifier.weight(1f),
+                                        color = if (isSelected) Tokens.Cyan else Tokens.Text,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    if (isSelected) {
+                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(20.dp))
+                                    }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                optionLabel(option),
-                                modifier = Modifier.weight(1f),
-                                color = if (isSelected) Tokens.Cyan else Tokens.Text,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                            if (isSelected) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1431,6 +1481,8 @@ internal fun NavRow(label: String, onClick: () -> Unit, tag: String? = null, cap
         modifier = modifier.focusIfTarget(tag).leftTo(app.tiviate.ui.components.LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).then(if (tag != null) Modifier.testTag(tag) else Modifier),
         shape = Tokens.RowShape,
         scale = 1.01f,
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.10f),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             (icon ?: app.tiviate.ui.components.LocalRowIcon.current(tag))?.let { app.tiviate.ui.components.RowIcon(it, danger) }
@@ -2701,7 +2753,11 @@ private fun AppearanceSection() {
                 }
             }
         } else {
-            ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) { update { it.copy(accent = app.tiviate.data.AccentColor.entries.after(it.accent)) } }
+            ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) {
+                val next = app.tiviate.data.AccentColor.entries.after(it.accent)
+                app.tiviate.ui.theme.ThemeState.accent = androidx.compose.ui.graphics.Color(next.argb)
+                update { it.copy(accent = next) }
+            }
         }
         DropdownValueRow(
             t("Background"), settings.backgroundTheme.label, "setting_background",

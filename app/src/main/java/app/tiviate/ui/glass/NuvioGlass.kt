@@ -40,6 +40,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import app.tiviate.ui.theme.Tokens
 
 /**
  * NuvioMobile-Enhanced 1.1.0 liquid-glass core, adapted to Glasso.
@@ -257,7 +258,7 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
 @Composable
 fun Modifier.nuvioSheetGlass(
     shape: Shape,
-    containerColor: Color = Color(0xFF151922),
+    containerColor: Color = Tokens.Surface,
     backdrop: Backdrop? = LocalNuvioBackdrop.current,
 ): Modifier = nuvioGlassSurface(
     backdrop = backdrop,
@@ -275,7 +276,7 @@ fun Modifier.nuvioSheetGlass(
 fun Modifier.nuvioCardGlass(
     shape: Shape,
     tint: Color = Color.White.copy(alpha = 0.075f),
-    fallback: Color = Color(0xFF171C26).copy(alpha = 0.92f),
+    fallback: Color = Tokens.Surface.copy(alpha = 0.94f),
     blurRadius: Dp = 14.dp,
 ): Modifier = nuvioGlassSurface(
     backdrop = LocalNuvioAmbientBackdrop.current,

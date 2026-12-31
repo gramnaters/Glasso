@@ -68,6 +68,7 @@ import app.tiviate.ui.guide.GroupEntry
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
 import app.tiviate.ui.glass.nuvioCardGlass
+import app.tiviate.ui.glass.nuvioGlassSurface
 import app.tiviate.ui.theme.Tokens
 
 enum class PhoneTab { LIVE, GUIDE, LIBRARY, SERIES, SEARCH, SETTINGS }
@@ -169,8 +170,8 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         dampingRatio = 0.78f,
         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
     )
-    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 32.dp else 14.dp, barSpring, label = "navHPad")
-    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 54.dp else 64.dp, barSpring, label = "navHeight")
+    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 32.dp else 12.dp, barSpring, label = "navHPad")
+    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 60.dp else 74.dp, barSpring, label = "navHeight")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
@@ -188,6 +189,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         }
     } else {
         val hazeState = LocalHazeState.current
+        val navBackdrop = app.tiviate.ui.glass.LocalNuvioBackdrop.current
         Box(
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
@@ -200,23 +202,32 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .padding(vertical = 4.dp),
             ) {
                 val tabWidth = maxWidth / items.size.coerceAtLeast(1)
-                // Morphe GlassCapsuleDrawable: 4 dp inset inside each tab, at most 96 dp wide, white 15%,
-                // sliding over 200 ms with a decelerate ease.
-                val indicatorWidth = (tabWidth - 8.dp).coerceAtMost(96.dp).coerceAtLeast(0.dp)
+                // Nuvio's selected destination is a compact circular lens around the icon, not a full-height pill.
+                val lensSize = if (isCompact) 50.dp else 58.dp
+                val lensY = if (isCompact) 0.dp else (-8).dp
                 val indicatorX by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = tabWidth * activeIndex + (tabWidth - indicatorWidth) / 2,
+                    targetValue = tabWidth * activeIndex + (tabWidth - lensSize) / 2,
                     animationSpec = androidx.compose.animation.core.tween(
-                        200,
+                        220,
                         easing = androidx.compose.animation.core.LinearOutSlowInEasing,
                     ),
-                    label = "navPillSlide",
+                    label = "navLensSlide",
                 )
                 Box(
                     Modifier
-                        .offset(x = indicatorX)
-                        .width(indicatorWidth)
-                        .fillMaxHeight()
-                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
+                        .align(Alignment.CenterStart)
+                        .offset(x = indicatorX, y = lensY)
+                        .size(lensSize)
+                        .nuvioGlassSurface(
+                            backdrop = navBackdrop,
+                            shape = CircleShape,
+                            tint = Color.White.copy(alpha = 0.14f),
+                            fallback = Color.White.copy(alpha = 0.22f),
+                            blurRadius = 18.dp,
+                            refractionHeight = 12.dp,
+                            refractionAmount = 18.dp,
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
                 )
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->
@@ -244,7 +255,12 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = if (showLabel) null else label, tint = tint, modifier = Modifier.size(22.dp))
+            Icon(
+                icon,
+                contentDescription = if (showLabel) null else label,
+                tint = tint,
+                modifier = Modifier.size(if (isClassic) 23.dp else if (showLabel) 27.dp else 24.dp),
+            )
             if (showLabel) {
                 Text(
                     label,
@@ -252,7 +268,8 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
                         color = tint,
-                        fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontSize = androidx.compose.ui.unit.TextUnit(10.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                 )
