@@ -316,50 +316,44 @@ fun GroupChips(
     Row(
         Modifier.fillMaxWidth().background(Color.Transparent).padding(top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // Pinned before the groups: scrolling them to the open group never hides it.
         if (onPlaylists != null) {
             val name = playlistName ?: t("Playlists")
-            Pill((if (name.length > 14) name.take(13) + "…" else name) + "  ▾", false, Modifier.padding(start = 10.dp).testTag("phone_playlist_chip"), onPlaylists)
+            UnderlineTab((if (name.length > 14) name.take(13) + "…" else name) + " ▾", false, Modifier.padding(start = 10.dp).testTag("phone_playlist_chip"), onPlaylists)
         }
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
         FocusSurface(
             onClick = { listOpen = true },
             modifier = Modifier
-                .padding(start = if (onPlaylists == null) 10.dp else 0.dp)
-                .size(48.dp)
-                .nuvioCardGlass(
-                    shape = CircleShape,
-                    tint = Color.White.copy(alpha = 0.08f),
-                    fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
-                    blurRadius = 16.dp,
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                .padding(start = if (onPlaylists == null) 8.dp else 0.dp)
+                .size(34.dp)
                 .testTag("phone_groups_list"),
             container = Color.Transparent,
-            focusedContainer = Color.White.copy(alpha = 0.20f),
+            focusedContainer = Color.White.copy(alpha = 0.14f),
             shape = CircleShape,
             scale = 1f,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Color.White, modifier = Modifier.size(21.dp))
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
             }
         }
         LazyRow(
             state = state,
             modifier = Modifier.weight(1f).testTag("phone_group_chips"),
-            contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(entries) { i, e ->
                 val isSelected = i == selectedIndex
                 val label = when (e) {
-                    is GroupEntry.Pick -> e.label + (e.count?.takeIf { counts }?.let { "  $it" } ?: "")
+                    is GroupEntry.Pick -> e.label + (e.count?.takeIf { counts }?.let { " $it" } ?: "")
                     is GroupEntry.SwitchPlaylist -> tf("Playlist: %s", e.playlist.name)
                     is GroupEntry.Header -> e.playlist?.name ?: t("All playlists") // sections are only in the sheet
                 }
-                Pill(label, isSelected) { when (e) { is GroupEntry.Pick -> onPick(e.category); is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist); is GroupEntry.Header -> Unit } }
+                UnderlineTab(label, isSelected) { when (e) { is GroupEntry.Pick -> onPick(e.category); is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist); is GroupEntry.Header -> Unit } }
             }
         }
     }
@@ -371,29 +365,23 @@ fun GroupChips(
  */
 @Composable
 fun PlaylistSwitcher(name: String, onClick: () -> Unit) {
-    // First in the row of views (owner, 15 Dec): a chip like them, the name kept short.
+    // Compact 34dp switcher with subtle border matching Concept A's hairline tabs.
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
-            .height(48.dp)
+            .height(34.dp)
             .widthIn(max = 150.dp)
-            .nuvioCardGlass(
-                shape = Tokens.PillShape,
-                tint = Color.White.copy(alpha = 0.08f),
-                fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
-                blurRadius = 16.dp,
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape)
+            .border(0.75.dp, Color.White.copy(alpha = 0.10f), Tokens.PillShape)
             .testTag("phone_playlist_chip"),
-        container = Color.Transparent,
-        focusedContainer = Color.White.copy(alpha = 0.20f),
+        container = Color.White.copy(alpha = 0.05f),
+        focusedContainer = Color.White.copy(alpha = 0.16f),
         shape = Tokens.PillShape,
         scale = 1f,
     ) {
-        Row(Modifier.align(Alignment.Center).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
-            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(18.dp))
+        Row(Modifier.align(Alignment.Center).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium))
+            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -408,20 +396,55 @@ fun PlaylistPicker(playlists: List<PlaylistEntity>, activeId: Long?, onPick: (Pl
     )
 }
 
-/** A frosted glass chip; the selected one is monochrome white. */
+/** Minimalist hairline underline tab (Concept A): borderless text with a 2dp active bottom indicator. */
+@Composable
+private fun UnderlineTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier,
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(6.dp),
+        scale = 1f,
+    ) {
+        Column(
+            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
+                    fontSize = Tokens.CaptionSize,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(if (selected) Tokens.Cyan else Color.Transparent, Tokens.PillShape),
+            )
+        }
+    }
+}
+
+/** A frosted glass chip; kept compact (32dp) with single border for any remaining callers. */
 @Composable
 private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
         modifier = modifier
-            .height(48.dp)
+            .height(32.dp)
             .nuvioCardGlass(
                 shape = Tokens.PillShape,
-                tint = if (selected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.08f),
-                fallback = if (selected) Color(0xFFF2F2F7) else Color(0xFF1C1C1E).copy(alpha = 0.82f),
-                blurRadius = 16.dp,
-            )
-            .border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), Tokens.PillShape),
+                tint = if (selected) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.06f),
+                fallback = if (selected) Color(0xFFF2F2F7) else Color(0xFF1C1C1E).copy(alpha = 0.72f),
+                blurRadius = 12.dp,
+            ),
         container = Color.Transparent,
         focusedContainer = if (selected) Color.White.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.20f),
         shape = Tokens.PillShape,
@@ -429,7 +452,7 @@ private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier
     ) {
         Text(
             label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
             style = TextStyle(color = if (selected) Color.Black else Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
         )
     }
@@ -472,53 +495,50 @@ fun ViewChips(
             }
         }
     }
-    Row(
-        Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        leading?.invoke()
+    Column(Modifier.fillMaxWidth().background(Color.Transparent)) {
         Row(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // A second tap goes back to the channels.
-            Pill(t("This channel"), selected == PhoneView.PROGRAMMES, Modifier.weight(1f).testTag("phone_view_programmes")) {
-                if (selected == PhoneView.PROGRAMMES) PhoneHomeView.current = PhoneView.CHANNELS else PhoneHomeView.showProgrammes(null)
+            leading?.invoke()
+            Row(
+                Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A second tap goes back to the channels.
+                UnderlineTab(t("This channel"), selected == PhoneView.PROGRAMMES, Modifier.testTag("phone_view_programmes")) {
+                    if (selected == PhoneView.PROGRAMMES) PhoneHomeView.current = PhoneView.CHANNELS else PhoneHomeView.showProgrammes(null)
+                }
+                inlineActions.forEach { a ->
+                    UnderlineTab(a.label, false, Modifier.testTag(a.tag), onClick = a.onClick)
+                }
             }
-            inlineActions.forEach { a ->
-                Pill(a.label, false, Modifier.weight(1f).testTag(a.tag), onClick = a.onClick)
+            if (overflowActions.isNotEmpty()) {
+                RoundIcon(Icons.Rounded.Tune, t("More channel controls"), "phone_more_actions_button") { showMore = true }
             }
+            // Owner, 15 Dec: finding a channel right here, the video still playing above.
+            if (onSearch != null) RoundIcon(Icons.Rounded.Search, t("Search"), "phone_channel_search", onSearch)
         }
-        if (overflowActions.isNotEmpty()) {
-            RoundIcon(Icons.Rounded.Tune, t("More channel controls"), "phone_more_actions_button") { showMore = true }
-        }
-        // Owner, 15 Dec: finding a channel right here, the video still playing above.
-        if (onSearch != null) RoundIcon(Icons.Rounded.Search, t("Search"), "phone_channel_search", onSearch)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
     }
 }
 
-/** A round 48 dp button with an icon (the touch-target minimum), outlined like the chips beside it. */
+/** A compact 34 dp round icon button matching Concept A's hairline tabs. */
 @Composable
 private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
-            .size(48.dp)
-            .nuvioCardGlass(
-                shape = CircleShape,
-                tint = Color.White.copy(alpha = 0.08f),
-                fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
-                blurRadius = 16.dp,
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .size(34.dp)
+            .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
             .testTag(tag),
         container = Color.Transparent,
-        focusedContainer = Color.White.copy(alpha = 0.20f),
+        focusedContainer = Color.White.copy(alpha = 0.16f),
         shape = CircleShape,
         scale = 1f,
-    ) { Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(22.dp)) }
+    ) { Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(19.dp)) }
 }
 
 /** The Live screen's channel search, in place of Channels · This channel · TV guide: the field, and ✕ to close it. */
