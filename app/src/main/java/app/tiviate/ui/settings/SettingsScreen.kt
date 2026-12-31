@@ -2454,13 +2454,23 @@ private fun SportsSection() {
             }, tag = "setting_sports_alerts_closed", caption = t("Kick-offs, goals and final scores of the teams you follow, as notifications. Android lets Tiviate look only every 15 minutes, so an alert can come up to 15 minutes late; each look uses a little battery and data."))
             if (settings.recordingAllowed) ToggleRow(t("Record my teams' games"), settings.sports.sportsRecordTeams, { update { it.copy(sports = it.sports.copy(sportsRecordTeams = !it.sports.sportsRecordTeams)) } }, tag = "setting_sports_record_teams", caption = t("A game of a team you follow is recorded from kick-off when one of your channels shows it."))
             Heading(t("Channels for games"))
-            var countriesOpen by remember { mutableStateOf(false) }
-            ValueRow(
-                t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
-                caption = t("A game's channels from these countries come first, as their names or groups say (US |, UK:, CA)."),
-            ) { countriesOpen = true }
             val playlists by graph.playlists.playlists.collectAsStateWithLifecycle(emptyList())
             val enabled = playlists.filter { it.enabled }
+            // The countries the playlists' groups are tagged with.
+            val found by androidx.compose.runtime.produceState<List<String>>(emptyList()) {
+                enabled.flatMap { graph.channels.groups(it.id).first() }.mapNotNull { app.tiviate.core.match.ChannelCountry.of("", it.name) }.distinct().sorted()
+            }
+            DropdownValueRow(
+                t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
+                options = (found + settings.sports.sportsCountries).distinct().sorted(),
+                selected = settings.sports.sportsCountries,
+                optionLabel = { code ->
+                    val name = java.util.Locale("", code).displayCountry.takeIf { it.isNotBlank() && it != code }
+                    listOfNotNull(code, name).joinToString(" · ")
+                },
+                onSelect = { code -> update { s -> s.copy(sports = s.sports.copy(sportsCountries = if (code in s.sports.sportsCountries) s.sports.sportsCountries - code else s.sports.sportsCountries + code)) } },
+                caption = t("A game's channels from these countries come first, as their names or groups say (US |, UK:, CA)."),
+            )
             if (enabled.size > 1) {
                 val chosen = enabled.firstOrNull { it.id == settings.sports.sportsPlaylistId }
                 DropdownValueRow(
@@ -2470,26 +2480,6 @@ private fun SportsSection() {
                     optionLabel = { id -> enabled.firstOrNull { it.id == id }?.name ?: t("The playlist in use") },
                     onSelect = { id -> update { s -> s.copy(sports = s.sports.copy(sportsPlaylistId = id)) } },
                 )
-            }
-            if (countriesOpen) {
-                // The countries the playlists' groups are tagged with.
-                val found by androidx.compose.runtime.produceState<List<String>?>(null) {
-                    value = enabled.flatMap { graph.channels.groups(it.id).first() }.mapNotNull { app.tiviate.core.match.ChannelCountry.of("", it.name) }.distinct().sorted()
-                }
-                found?.let { codes ->
-                    app.tiviate.ui.player.ChoiceDialog(
-                        t("Countries first"),
-                        (codes + settings.sports.sportsCountries).distinct().map { code ->
-                            val name = java.util.Locale("", code).displayCountry.takeIf { it.isNotBlank() && it != code }
-                            app.tiviate.ui.player.Choice(listOfNotNull(code, name).joinToString(" · "), code in settings.sports.sportsCountries) {
-                                update { s -> s.copy(sports = s.sports.copy(sportsCountries = if (code in s.sports.sportsCountries) s.sports.sportsCountries - code else s.sports.sportsCountries + code)) }
-                            }
-                        },
-                        empty = t("Your playlists' groups name no countries."), tag = "sports_countries_dialog",
-                        message = t("OK adds or removes a country. Back when done."), onDismiss = { countriesOpen = false },
-                    )
-                    androidx.activity.compose.BackHandler { countriesOpen = false }
-                }
             }
             Heading(t("Leagues"))
             val nav = LocalNavigator.current
@@ -3001,15 +2991,6 @@ private fun AppearanceSection() {
                 app.tiviate.ui.theme.ThemeState.glassStyle = style
                 update { it.copy(glassStyle = style) }
             },
-        )
-        DropdownValueRow(
-            t("App language"),
-            settings.language?.let { tag -> app.tiviate.ui.I18n.LANGUAGES.firstOrNull { it.first == tag }?.second } ?: t("Device language"),
-            "setting_app_language",
-            options = listOf<String?>(null) + app.tiviate.ui.I18n.LANGUAGES.map { it.first },
-            selected = settings.language,
-            optionLabel = { tag -> tag?.let { code -> app.tiviate.ui.I18n.LANGUAGES.firstOrNull { it.first == code }?.second } ?: t("Device language") },
-            onSelect = { tag -> update { it.copy(language = tag) } },
         )
         ValueRow(
             t("App icon"),
