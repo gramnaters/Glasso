@@ -255,11 +255,11 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = Color(0xFF1C1C1E).copy(alpha = 0.55f),
+            tint = Color(0xFF1C1C1E).copy(alpha = 0.40f),
             fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
-            blurRadius = 24.dp,
-            refractionHeight = 24.dp,
-            refractionAmount = 24.dp,
+            blurRadius = 10.dp,
+            refractionHeight = 20.dp,
+            refractionAmount = 20.dp,
             withShadow = true,
         )
         .drawBehind {
