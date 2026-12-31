@@ -62,6 +62,7 @@ import app.tiviate.ui.Screen
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.RemoteImage
 import app.tiviate.ui.components.TvTextField
+import app.tiviate.ui.glass.nuvioBackdropSource
 import app.tiviate.ui.phone.PhoneBottomBar
 import app.tiviate.ui.phone.PhoneTab
 import app.tiviate.ui.player.focusSoon
@@ -83,6 +84,7 @@ fun LibraryAllScreen(series: Boolean, category: String?, all: Boolean, newestFir
     val shownPid by remember(settings.activePlaylistId) { graph.library.libraryPlaylist(settings.activePlaylistId) }.collectAsStateWithLifecycle(-1L)
     // -1: not looked up yet; null: no playlist has films, so the one in use (its tabs say they're empty, and why).
     val pid = (if (shownPid == -1L) return else shownPid) ?: settings.activePlaylistId ?: return
+    val libraryGlass = app.tiviate.ui.glass.rememberNuvioBackdrop()
     var chosen by rememberSaveable { mutableStateOf(category) }
     var everything by rememberSaveable { mutableStateOf(all) }
     var sort by rememberSaveable { mutableStateOf(if (newestFirst) VodSort.NEWEST else VodSort.PROVIDER) }
@@ -99,8 +101,17 @@ fun LibraryAllScreen(series: Boolean, category: String?, all: Boolean, newestFir
     val sortNames = listOf(t("As listed"), t("Newest"), t("A–Z"), t("Rating"))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(first) }
+    androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides libraryGlass) {
     Column(Modifier.fillMaxSize().testTag("library_all_screen")) {
-        Column(Modifier.weight(1f).padding(horizontal = Tokens.SafeMargin).padding(top = Tokens.SafeMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .nuvioBackdropSource(libraryGlass)
+                .padding(horizontal = Tokens.SafeMargin)
+                .padding(top = Tokens.SafeMargin),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!phone) Box(Modifier.size(46.dp).background(Tokens.Cyan.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     androidx.tv.material3.Icon(
@@ -136,6 +147,7 @@ fun LibraryAllScreen(series: Boolean, category: String?, all: Boolean, newestFir
             LibraryGrid(pid, series, everything, chosen, search = "", sort = sort, genre = genre, modifier = Modifier.weight(1f))
         }
         if (phone) PhoneBottomBar(if (series) PhoneTab.SERIES else PhoneTab.LIBRARY)
+    }
     }
 }
 

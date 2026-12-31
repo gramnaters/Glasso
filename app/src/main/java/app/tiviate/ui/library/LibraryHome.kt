@@ -90,6 +90,7 @@ import app.tiviate.ui.components.ActionButton
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.ProgressLine
 import app.tiviate.ui.components.RemoteImage
+import app.tiviate.ui.glass.nuvioBackdropSource
 import app.tiviate.ui.phone.PhoneBottomBar
 import app.tiviate.ui.phone.PhoneTab
 import app.tiviate.ui.player.Choice
@@ -119,6 +120,7 @@ fun LibraryScreen() {
     val graph = LocalGraph.current
     val tv = LocalFormFactor.current == FormFactor.TV
     val phone = !tv && LocalFormFactor.current == FormFactor.PHONE
+    val libraryGlass = app.tiviate.ui.glass.rememberNuvioBackdrop()
     val settings by graph.settings.screenSettings.collectAsStateWithLifecycle(AppSettings())
     // The playlist in use, or the one beside it with the films (Reddit, n8th8n).
     val shownPid by remember(settings.activePlaylistId) { graph.library.libraryPlaylist(settings.activePlaylistId) }.collectAsStateWithLifecycle(-1L)
@@ -167,8 +169,17 @@ fun LibraryScreen() {
                 }
             }
         }
+        androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides libraryGlass) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).padding(horizontal = Tokens.SafeMargin).padding(top = Tokens.SafeMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .nuvioBackdropSource(libraryGlass)
+                    .padding(horizontal = Tokens.SafeMargin)
+                    .padding(top = Tokens.SafeMargin),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!phone) {
                         Box(Modifier.size(46.dp).background(Tokens.Cyan.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -222,6 +233,7 @@ fun LibraryScreen() {
                 }
             }
             if (phone) PhoneBottomBar(if (seriesTab) PhoneTab.SERIES else PhoneTab.LIBRARY)
+        }
         }
         if (drawer) LibraryDrawer(pid, seriesTab) { drawer = false }
         holding?.let { ResumeMenu(it, onRemove = { removing = it.progress.itemKey }) { holding = null } }

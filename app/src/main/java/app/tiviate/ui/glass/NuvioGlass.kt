@@ -38,7 +38,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow
 
 /**
@@ -164,7 +163,9 @@ fun Modifier.nuvioGlassSurface(
     withHighlight: Boolean = true,
     withShadow: Boolean = false,
 ): Modifier {
-    if (backdrop == null || !isRenderEffectSupported()) {
+    // Kyant's RenderEffect path starts at Android 12 (API 31). RuntimeShader lens refraction starts at 33;
+    // the library no-ops the lens effect on older versions while retaining blur/vibrancy.
+    if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
         return this.clip(shape).background(fallback)
     }
     return drawBackdrop(

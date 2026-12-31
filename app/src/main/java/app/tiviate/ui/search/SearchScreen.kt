@@ -83,6 +83,7 @@ import app.tiviate.ui.components.ChannelLogo
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.TvTextField
 import app.tiviate.ui.components.formatTime
+import app.tiviate.ui.glass.nuvioBackdropSource
 import app.tiviate.ui.player.focusSoon
 import app.tiviate.ui.theme.Tokens
 import androidx.compose.foundation.verticalScroll
@@ -154,6 +155,7 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
     val body = remember { FocusRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val phone = app.tiviate.ui.components.usesBottomSheets()
+    val searchGlass = app.tiviate.ui.glass.rememberNuvioBackdrop()
     val scoresOn by remember { graph.settings.screenSettings.map<app.tiviate.data.AppSettings, Boolean?> { it.sports.sportsScores } }.collectAsStateWithLifecycle(null)
     // Settings → Sports → Show Sports off: the empty Search leaves the games out too.
     val sportsShown by remember { graph.settings.screenSettings.map { it.showSports } }.collectAsStateWithLifecycle(graph.settings.latest.showSports)
@@ -569,12 +571,14 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
     }
 
     Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides searchGlass) {
     Column(
         Modifier.fillMaxSize().backgroundWithHole(Tokens.Background, { videoRect.takeIf { current != null } }).imePadding().testTag(if (sports) "sports_screen" else if (radar) "radar_screen" else "search_screen")
             .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown) moved = true; false }
             // While a dialog is open, the cards behind it can't take the focus.
             .focusProperties { onEnter = { if (choosing != null || choosingGame != null || menu != null || upcoming != null) cancelFocusChange() } }.focusGroup(),
     ) {
+    Column(Modifier.weight(1f).fillMaxWidth().nuvioBackdropSource(searchGlass)) {
     if (phone && current != null) {
         VideoSlot(app.tiviate.data.DisplayMode.FIT, 100, Modifier.fillMaxWidth().heightIn(max = 280.dp).aspectRatio(16f / 9f).testTag("search_video"), onBounds = { videoRect = it })
     }
@@ -897,9 +901,11 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
         )
         else -> bodyColumn()
     }
+    }
     // Phones: the tabs stay at the foot of Search (owner, 15 Dec), out of the way while typing.
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     if (phone && !sports && !radar && !androidx.compose.foundation.layout.WindowInsets.isImeVisible) app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SEARCH)
+    }
     }
     // Over the screen, so it shows however far down the rows go.
     toast?.let {
