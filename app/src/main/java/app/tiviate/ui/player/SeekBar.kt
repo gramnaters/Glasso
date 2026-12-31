@@ -52,6 +52,7 @@ import app.tiviate.ui.LocalFormFactor
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.ProgressLine
 import app.tiviate.ui.t
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.theme.Tokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -229,7 +230,22 @@ private fun LiveButton(style: TextStyle, onClick: () -> Unit) {
 
 @Composable
 private fun SeekButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, container = Tokens.Scrim, shape = Tokens.PillShape, scale = 1f, modifier = Modifier.testTag(tag)) {
+    FocusSurface(
+        onClick = onClick,
+        container = androidx.compose.ui.graphics.Color.Transparent,
+        focusedContainer = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.20f),
+        shape = CircleShape,
+        scale = 1.05f,
+        modifier = Modifier
+            .testTag(tag)
+            .nuvioCardGlass(
+                shape = CircleShape,
+                tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
+                fallback = androidx.compose.ui.graphics.Color(0xCC171C26),
+                blurRadius = 18.dp,
+            )
+            .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f), CircleShape),
+    ) {
         Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.padding(8.dp).size(26.dp))
     }
 }
