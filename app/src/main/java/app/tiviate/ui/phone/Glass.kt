@@ -1,8 +1,8 @@
 package app.tiviate.ui.phone
 
-import app.tiviate.ui.glass.LocalNuvioAmbientBackdrop
 import app.tiviate.ui.glass.nuvioNavGlass
-import app.tiviate.ui.glass.nuvioSheetGlass
+import app.tiviate.ui.theme.ThemeState
+import app.tiviate.ui.theme.Tokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -82,9 +82,16 @@ val LocalGlassPanel = staticCompositionLocalOf { false }
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
     val haze = LocalHazeState.current
+    val glassEnabled = ThemeState.glassUiEnabled
+    val liquidEnabled = ThemeState.liquidGlassEnabled
     val fill = remember {
         Brush.verticalGradient(
             listOf(Color(0xFF2A3040).copy(alpha = 0.22f), Color(0xFF0B0E16).copy(alpha = 0.46f)),
+        )
+    }
+    val staticFill = remember {
+        Brush.verticalGradient(
+            listOf(Color(0xFF1B2434).copy(alpha = 0.82f), Color(0xFF0B101A).copy(alpha = 0.90f)),
         )
     }
     val sheen = remember {
@@ -98,6 +105,16 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
         Brush.verticalGradient(
             listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)),
         )
+    }
+    if (!glassEnabled) {
+        return this.clip(shape).background(Tokens.Surface, shape).border(1.dp, Tokens.Outline.copy(alpha = 0.7f), shape)
+    }
+    if (!liquidEnabled) {
+        return this
+            .clip(shape)
+            .background(staticFill, shape)
+            .background(sheen, shape)
+            .border(1.dp, rim, shape)
     }
     return this
         .clip(shape)

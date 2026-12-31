@@ -212,9 +212,9 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 val itemWidth = maxWidth / items.size.coerceAtLeast(1)
-                val bubbleWidth = (itemWidth - if (isCompact) 14.dp else 18.dp)
-                    .coerceIn(if (isCompact) 46.dp else 54.dp, if (isCompact) 58.dp else 72.dp)
-                val bubbleHeight = if (isCompact) 44.dp else 50.dp
+                val bubbleWidth = (itemWidth - if (isCompact) 10.dp else 18.dp)
+                    .coerceIn(if (isCompact) 44.dp else 52.dp, if (isCompact) 52.dp else 66.dp)
+                val bubbleHeight = if (isCompact) 42.dp else 48.dp
                 val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
                 val bubbleX by androidx.compose.animation.core.animateDpAsState(
                     targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,

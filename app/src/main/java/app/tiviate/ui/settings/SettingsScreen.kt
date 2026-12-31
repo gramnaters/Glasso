@@ -109,6 +109,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -2664,8 +2665,13 @@ private fun AppIconPicker() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val shown = remember { app.tiviate.AppIcons.current(context) }
     var picked by remember { mutableStateOf(app.tiviate.AppIcons.pending(context) ?: shown) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        app.tiviate.AppIcons.all.forEach { c ->
+    val iconChoices = app.tiviate.AppIcons.all.filter { it.visible }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        iconChoices.forEach { c ->
             val selected = c == picked
             FocusSurface(
                 onClick = { app.tiviate.AppIcons.choose(context, c); picked = c },
@@ -2723,6 +2729,7 @@ private fun AppearanceSection() {
                         row.forEach { accent ->
                             val selected = settings.accent == accent
                             val swatchColor = Color(accent.argb)
+                            val onSwatch = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White
                             FocusSurface(
                                 onClick = {
                                     // Apply immediately too: the stored flow/ThemeState SideEffect is the normal path,
@@ -2744,13 +2751,13 @@ private fun AppearanceSection() {
                                         Modifier
                                             .size(44.dp)
                                             .then(
-                                                if (selected) Modifier.border(2.dp, Color.White, CircleShape).padding(3.dp) else Modifier,
+                                                if (selected) Modifier.border(2.5.dp, swatchColor, CircleShape).padding(3.dp) else Modifier,
                                             )
                                             .background(swatchColor, CircleShape),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (selected) {
-                                            Text("✓", style = TextStyle(color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+                                            Text("✓", style = TextStyle(color = onSwatch, fontSize = 18.sp, fontWeight = FontWeight.Bold))
                                         }
                                     }
                                     Text(
@@ -2758,7 +2765,7 @@ private fun AppearanceSection() {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(
-                                            color = if (selected) Color.White else Color(0xFF8E8E93),
+                                            color = if (selected) swatchColor else Color(0xFF8E8E93),
                                             fontSize = 11.5.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                         ),

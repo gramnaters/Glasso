@@ -119,7 +119,18 @@ object Tokens {
     val InfoScrim: Color get() = Color.Black.copy(alpha = 0.86f * (1f - ThemeState.infoBarTransparency / 100f))
     val ScrimSoft: Color get() = Color.Black.copy(alpha = 0.58f * (1f - ThemeState.transparency / 100f))
 
-    val BrandGradient: Brush get() = Brush.horizontalGradient(listOf(Blue, Cyan))
+    /** Accent-derived brand gradient; it follows the selected accent instead of staying cyan/blue. */
+    val BrandGradient: Brush
+        get() {
+            val accent = Cyan
+            return Brush.horizontalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.lerp(accent, Color.White, 0.30f),
+                    accent,
+                    androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.16f),
+                ),
+            )
+        }
 
     /** TVs draw Tiviate at 960 × 540 dp (2× on a 1080p panel), so margins stay small: 24 dp = 48 px. */
     val SafeMargin = 24.dp

@@ -562,11 +562,11 @@ private fun RoundButton(
             .size(buttonSize)
             .nuvioCardGlass(
                 shape = CircleShape,
-                tint = if (primary) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.24f),
-                fallback = if (primary) Color(0xCC232A36) else Color(0x99080B12),
-                blurRadius = 20.dp,
+                tint = if (primary) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.38f),
+                fallback = if (primary) Color(0xF2202838) else Color(0xE6070A11),
+                blurRadius = 22.dp,
             )
-            .border(1.dp, Color.White.copy(alpha = if (primary) 0.24f else 0.12f), CircleShape),
+            .border(1.dp, Color.White.copy(alpha = if (primary) 0.26f else 0.16f), CircleShape),
     ) {
         Box(Modifier.size(buttonSize), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(iconSize))

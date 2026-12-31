@@ -13,12 +13,13 @@ import androidx.annotation.DrawableRes
  * leaves the screen ([applyPending] from the activity's onStop).
  */
 object AppIcons {
-    data class Choice(val key: String, val alias: String, val label: String, @DrawableRes val preview: Int)
+    data class Choice(val key: String, val alias: String, val label: String, @DrawableRes val preview: Int, val visible: Boolean = true)
 
     val all = listOfNotNull(
         Choice("classic", "app.tiviate.MainActivity", "TVphile", R.drawable.icon_preview_tvphile),
-        // The old name's icon: not in the Google Play build (another app's name close to it, Play's trademark rules).
-        Choice("tiviate", "app.tiviate.icon.Tiviate", "Tiviate", R.drawable.icon_preview_classic).takeIf { !BuildConfig.PLAY },
+        // The old name's alias stays in the component list so icon switching can disable it, but it is hidden
+        // from the picker because it is the same visual brand and appeared as a duplicate choice.
+        Choice("tiviate", "app.tiviate.icon.Tiviate", "Tiviate Legacy", R.drawable.icon_preview_classic, visible = false).takeIf { !BuildConfig.PLAY },
         Choice("tv", "app.tiviate.icon.Tv", "TV", R.drawable.icon_preview_tv),
         Choice("retro", "app.tiviate.icon.Retro", "Retro TV", R.drawable.icon_preview_retro),
         Choice("play", "app.tiviate.icon.Play", "Play", R.drawable.icon_preview_play),
