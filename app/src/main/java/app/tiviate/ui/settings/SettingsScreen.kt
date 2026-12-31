@@ -2458,7 +2458,7 @@ private fun SportsSection() {
             val enabled = playlists.filter { it.enabled }
             // The countries the playlists' groups are tagged with.
             val found by androidx.compose.runtime.produceState<List<String>>(emptyList()) {
-                enabled.flatMap { graph.channels.groups(it.id).first() }.mapNotNull { app.tiviate.core.match.ChannelCountry.of("", it.name) }.distinct().sorted()
+                enabled.flatMap { graph.channels.groups(it.id).first() }.mapNotNull { row -> app.tiviate.core.match.ChannelCountry.of(row.name ?: "", row.name) }.distinct().sorted()
             }
             DropdownValueRow(
                 t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
