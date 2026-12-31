@@ -53,6 +53,7 @@ import app.tiviate.data.SportsBoard
 import app.tiviate.data.SportsDay
 import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.formatTime
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.guide.dayLabel
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
@@ -167,12 +168,27 @@ private fun GameRow(
 @Composable
 internal fun DayTab(day: SportsDay, selected: Boolean, modifier: Modifier, compact: Boolean = false, onClick: () -> Unit) {
     FocusSurface(
-        onClick = onClick, modifier = modifier.testTag("sports_day_${day.name.lowercase()}"), shape = Tokens.PillShape,
-        container = if (selected) Tokens.Selected else Tokens.Surface, scale = 1.05f,
+        onClick = onClick,
+        modifier = modifier
+            .testTag("sports_day_${day.name.lowercase()}")
+            .nuvioCardGlass(
+                shape = Tokens.PillShape,
+                tint = if (selected) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.82f) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.075f),
+                fallback = if (selected) androidx.compose.ui.graphics.Color(0xFFF2F2F7) else Tokens.Surface,
+                blurRadius = 16.dp,
+            ),
+        shape = Tokens.PillShape,
+        scale = 1.05f,
+        container = androidx.compose.ui.graphics.Color.Transparent,
+        focusedContainer = if (selected) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.90f) else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.20f),
     ) {
         Text(
-            day.label, modifier = Modifier.padding(horizontal = if (compact) 11.dp else 18.dp, vertical = 8.dp),
-            style = TextStyle(color = if (selected) Tokens.Cyan else Tokens.Text, fontSize = if (compact) 13.sp else Tokens.BodySize, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            day.label, modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 9.dp else 11.dp),
+            style = TextStyle(
+                color = if (selected) androidx.compose.ui.graphics.Color.Black else Tokens.Text,
+                fontSize = if (compact) 13.sp else 15.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            ),
         )
     }
 }
