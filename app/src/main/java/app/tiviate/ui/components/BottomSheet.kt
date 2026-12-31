@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.tiviate.ui.LocalFormFactor
+import app.tiviate.ui.glass.nuvioSheetGlass
 import app.tiviate.ui.usesPhoneLayout
 import app.tiviate.ui.theme.Tokens
 import kotlin.math.roundToInt
@@ -103,7 +105,8 @@ fun BottomSheet(onDismiss: (() -> Unit)?, tag: String, content: @Composable Colu
             Column(
                 Modifier.fillMaxWidth().heightIn(max = maxSheet)
                     .offset { IntOffset(0, drag.roundToInt()) }
-                    .background(Tokens.Surface, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .nuvioSheetGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .pointerInput(Unit) { detectTapGestures { } } // a tap on the sheet itself doesn't close it
                     .padding(horizontal = 16.dp)
                     // Sheets drawn over every screen (the update prompt, the PIN pad) sit outside the screens' own room for

@@ -195,8 +195,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .clip(CircleShape)
-                    .morpheHaze(hazeState)
                     .glassCapsule(glow)
                     .padding(vertical = 4.dp),
             ) {

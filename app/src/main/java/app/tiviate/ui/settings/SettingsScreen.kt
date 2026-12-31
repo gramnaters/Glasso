@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import app.tiviate.ui.glass.nuvioBackdropSource
+import app.tiviate.ui.glass.nuvioCardGlass
 import kotlinx.coroutines.flow.first
 import app.tiviate.data.SyncProgress
 import androidx.compose.material.icons.rounded.Check
@@ -350,6 +352,7 @@ private val LocalSectionTop = androidx.compose.runtime.compositionLocalOf<(@Comp
 @Composable
 private fun PhoneSettings() {
     val settingsHaze = remember { HazeState() }
+    val settingsGlass = app.tiviate.ui.glass.rememberNuvioBackdrop()
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SettingsMemory.section.takeIf { SettingsMemory.jump } ?: SettingsMemory.phoneOpen) }
     SettingsMemory.jump = false
     androidx.compose.runtime.SideEffect { SettingsMemory.phoneOpen = open }
@@ -367,12 +370,14 @@ private fun PhoneSettings() {
                 .onGloballyPositioned { titleGone = it.positionInRoot().y + it.size.height < barBottom },
         )
     }
+    androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides settingsGlass) {
     Column(Modifier.fillMaxSize().testTag("settings_screen")) {
     Column(
         Modifier
             .weight(1f)
             .fillMaxWidth()
             .hazeSource(settingsHaze)
+            .nuvioBackdropSource(settingsGlass)
             .padding(horizontal = 16.dp),
     ) {
         if (s == null) {
@@ -416,6 +421,7 @@ private fun PhoneSettings() {
                 app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SETTINGS)
             }
         }
+    }
     }
 }
 
@@ -946,7 +952,7 @@ private fun AiSection() {
                 ?: mcpState.error
                 ?: t("Waiting for Wi-Fi…")
             Column(
-                Modifier.fillMaxWidth().background(Tokens.Surface, RoundedCornerShape(24.dp)).padding(18.dp).testTag("setting_mcp_url"),
+                Modifier.fillMaxWidth().nuvioCardGlass(RoundedCornerShape(24.dp)).padding(18.dp).testTag("setting_mcp_url"),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(urlText, style = TextStyle(color = if (mcpState.address != null) Tokens.Cyan else Tokens.TextSecondary, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
@@ -978,7 +984,7 @@ private fun AiSection() {
             val skillUrl = mcpState.skillAddress
             val restUrl = mcpState.restAddress
             Column(
-                Modifier.fillMaxWidth().background(Tokens.Surface, RoundedCornerShape(24.dp)).padding(18.dp).testTag("setting_skill_panel"),
+                Modifier.fillMaxWidth().nuvioCardGlass(RoundedCornerShape(24.dp)).padding(18.dp).testTag("setting_skill_panel"),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (skillUrl != null) {
@@ -1132,7 +1138,7 @@ private fun ApiKeysSection() {
         ).forEachIndexed { i, (name, what, field) ->
             val service = services[i]
             // Design A: one panel per key: what it adds and its state on top, the field under them.
-            Column(Modifier.fillMaxWidth().background(Tokens.Surface, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().nuvioCardGlass(RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     app.tiviate.ui.components.RowText(name, what, Modifier.weight(1f))
                     results[service]?.let { r ->
@@ -1196,7 +1202,7 @@ private fun TrackerRows(settings: AppSettings, onConnect: (Tracker) -> Unit, onO
 @Composable
 private fun ApiKeysGuide() {
     val step = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize)
-    Column(Modifier.fillMaxWidth().background(Tokens.Surface, RoundedCornerShape(24.dp)).padding(20.dp).testTag("apikeys_guide_text"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().nuvioCardGlass(RoundedCornerShape(24.dp)).padding(20.dp).testTag("apikeys_guide_text"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Caption(t("Use a phone or a computer for the websites; then type each key here once, or paste it on a phone."))
         Text("TMDB", style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
         Text(t("1. Create a free account on themoviedb.org."), style = step)
@@ -3361,7 +3367,7 @@ private fun BackupRows() {
     }
     status?.let { Caption(it) }
     confirm?.let { uri ->
-        Column(Modifier.fillMaxWidth().background(Tokens.Surface, RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().nuvioCardGlass(RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(t("Restore this backup?"), style = TextStyle(color = Tokens.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold))
             Caption(t("It replaces the playlists, favourites and settings on this TV."))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

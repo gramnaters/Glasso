@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import app.tiviate.ui.glass.nuvioBackdropSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -127,13 +128,20 @@ fun PhoneHome() {
     var pickingPlaylist by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val hazeState = remember { HazeState() }
+    val nuvioBackdrop = app.tiviate.ui.glass.rememberNuvioBackdrop()
     var typingState by remember { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalSheetTop provides videoBottom,
         LocalHazeState provides hazeState,
+        app.tiviate.ui.glass.LocalNuvioBackdrop provides nuvioBackdrop,
     ) {
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().testTag("phone_home")) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .nuvioBackdropSource(nuvioBackdrop)
+            .testTag("phone_home"),
+    ) {
         // ---- Video ----
         var controls by remember { mutableStateOf(false) }
         // Each touch restarts the 3.5 s; no double-tap, so a single tap answers at once.

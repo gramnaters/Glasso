@@ -4,6 +4,7 @@ kotlin = "2.3.21"
 ksp = "2.3.12"
 composeBom = "2026.06.01"
 haze = "1.6.10"
+kyantBackdrop = "2.0.0"
 tvMaterial = "1.1.0"
 activityCompose = "1.13.0"
 lifecycle = "2.10.0"
@@ -40,6 +41,7 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+kyant-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "kyantBackdrop" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-icons = { module = "androidx.compose.material:material-icons-extended" }

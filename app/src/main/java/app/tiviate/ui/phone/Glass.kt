@@ -1,5 +1,7 @@
 package app.tiviate.ui.phone
 
+import app.tiviate.ui.glass.nuvioNavGlass
+import app.tiviate.ui.glass.nuvioSheetGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -78,29 +80,13 @@ val LocalGlassPanel = staticCompositionLocalOf { false }
 @Composable
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
-    val haze = LocalHazeState.current
-    val fill = remember {
-        Brush.verticalGradient(
-            listOf(Color(0xFF2A3040).copy(alpha = 0.24f), Color(0xFF0B0E16).copy(alpha = 0.42f)),
-        )
-    }
-    val sheen = remember {
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-            startY = 0f,
-            endY = 180f,
-        )
-    }
     val rim = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.06f)),
+            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.03f)),
         )
     }
     return this
-        .clip(shape)
-        .morpheHaze(haze, MorphePanelHazeStyle)
-        .background(fill, shape)
-        .background(sheen, shape)
+        .nuvioSheetGlass(shape)
         .border(1.dp, rim, shape)
 }
 
@@ -116,77 +102,8 @@ fun PanelGrabber(modifier: Modifier = Modifier) {
 }
 
 /**
- * Draws a floating frosted capsule like Morphe's GlassCapsuleDrawable: soft shadow, smoky fill,
- * top sheen, outside-lit rim (bright at the ends), and the dark inner bevel that gives it thickness.
+ * Nuvio 1.1.0 liquid-glass navigation capsule. The Kyant backdrop supplies vibrancy, blur and
+ * edge refraction; [nuvioNavGlass] also draws Nuvio's 0.75 dp top-lit rim.
  */
 @Composable
-fun Modifier.glassCapsule(glow: Boolean = true): Modifier {
-    val shell = remember { CircleShape }
-    val rimScale = if (glow) 1f else 0.55f
-    return this
-        .shadow(8.dp, shell, clip = false, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.10f))
-        .clip(shell)
-        .drawBehind {
-            val radius = size.height / 2f
-            val corner = CornerRadius(radius, radius)
-            // Smoky translucent fill, darker towards the bottom.
-            drawRoundRect(
-                brush = GlassFill,
-                topLeft = Offset.Zero,
-                size = size,
-                cornerRadius = corner,
-            )
-            // Soft sheen from the top edge.
-            drawRoundRect(
-                brush = GlassSheen,
-                topLeft = Offset.Zero,
-                size = size,
-                cornerRadius = corner,
-            )
-            // Dark line just inside the rim (the capsule's thickness).
-            val rimWidth = 1.5.dp.toPx()
-            val bevel = 1.dp.toPx()
-            val bevelInset = rimWidth + bevel / 2f
-            drawRoundRect(
-                color = Color.Black.copy(alpha = 0.35f * rimScale),
-                topLeft = Offset(bevelInset, bevelInset),
-                size = Size(size.width - bevelInset * 2f, size.height - bevelInset * 2f),
-                cornerRadius = CornerRadius((radius - bevelInset).coerceAtLeast(0f), (radius - bevelInset).coerceAtLeast(0f)),
-                style = Stroke(width = bevel),
-            )
-            // Rim lit from outside: brighter at the two rounded ends.
-            val end = (radius / size.width).coerceAtMost(0.5f)
-            val rimBright = Color.White.copy(alpha = (if (glow) 0.50f else 0.28f) * rimScale)
-            val rimMiddle = Color.White.copy(alpha = (if (glow) 0.12f else 0.07f) * rimScale)
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    0f to rimBright,
-                    end to rimMiddle,
-                    (1f - end) to rimMiddle,
-                    1f to rimBright,
-                    startX = 0f,
-                    endX = size.width,
-                ),
-                topLeft = Offset(rimWidth / 2f, rimWidth / 2f),
-                size = Size(size.width - rimWidth, size.height - rimWidth),
-                cornerRadius = CornerRadius((radius - rimWidth / 2f).coerceAtLeast(0f), (radius - rimWidth / 2f).coerceAtLeast(0f)),
-                style = Stroke(width = rimWidth),
-            )
-            // Thin top-lit outline over the rim.
-            val line = 1.dp.toPx()
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = (if (glow) 0.30f else 0.17f) * rimScale),
-                        Color.White.copy(alpha = (if (glow) 0.06f else 0.035f) * rimScale),
-                    ),
-                    startY = 0f,
-                    endY = size.height,
-                ),
-                topLeft = Offset(line / 2f, line / 2f),
-                size = Size(size.width - line, size.height - line),
-                cornerRadius = CornerRadius((radius - line / 2f).coerceAtLeast(0f), (radius - line / 2f).coerceAtLeast(0f)),
-                style = Stroke(width = line),
-            )
-        }
-}
+fun Modifier.glassCapsule(glow: Boolean = true): Modifier = this.nuvioNavGlass(glow = glow)
