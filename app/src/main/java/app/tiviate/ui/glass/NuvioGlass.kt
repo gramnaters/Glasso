@@ -184,28 +184,45 @@ fun Modifier.nuvioGlassSurface(
     }
     val style = ThemeState.glassStyle
     val liquid = ThemeState.liquidGlassEnabled
-    val effectiveBlur = when (style) {
-        GlassStyle.FROSTED -> blurRadius * 1.25f
-        GlassStyle.CLEAR -> blurRadius * 0.55f
-        GlassStyle.VIVID -> blurRadius
+    val blurFactor = when (style) {
+        GlassStyle.DARK -> 1.15f
+        GlassStyle.BALANCED -> 1.0f
+        GlassStyle.VIVID -> 0.85f
     }
-    val lensEnabled = liquid && style != GlassStyle.FROSTED
+    val refractionFactor = when (style) {
+        GlassStyle.DARK -> 0.80f
+        GlassStyle.BALANCED -> 1.0f
+        GlassStyle.VIVID -> 1.15f
+    }
+    val tintFactor = when (style) {
+        GlassStyle.DARK -> 1.35f
+        GlassStyle.BALANCED -> 1.0f
+        GlassStyle.VIVID -> 0.82f
+    }
+    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor).coerceIn(0f, 1f))
+    val staticAlpha = when (style) {
+        GlassStyle.DARK -> 0.90f
+        GlassStyle.BALANCED -> 0.76f
+        GlassStyle.VIVID -> 0.68f
+    }
+    val effectiveBlur = blurRadius * blurFactor
+    val lensEnabled = liquid
     val effectiveRefractionHeight = if (lensEnabled) refractionHeight else 0.dp
-    val effectiveRefractionAmount = if (lensEnabled) refractionAmount * if (style == GlassStyle.CLEAR) 0.65f else 1f else 0.dp
+    val effectiveRefractionAmount = if (lensEnabled) refractionAmount * refractionFactor else 0.dp
     // Static Glass UI: translucent material without Kyant's live refraction/render-effect chain.
     if (!liquid) {
-        return this.clip(shape).background(fallback.copy(alpha = 0.76f))
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha))
     }
     // Kyant's RenderEffect path starts at Android 12 (API 31). RuntimeShader lens refraction starts at 33;
     // the library no-ops the lens effect on older versions while retaining blur/vibrancy.
     if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-        return this.clip(shape).background(fallback.copy(alpha = 0.82f))
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceAtLeast(0.82f)))
     }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (withVibrancy && style != GlassStyle.FROSTED) vibrancy()
+            if (withVibrancy && style != GlassStyle.DARK) vibrancy()
             if (effectiveBlur > 0.dp) blur(effectiveBlur.toPx())
             if (effectiveRefractionHeight > 0.dp && effectiveRefractionAmount > 0.dp) {
                 lens(
@@ -217,7 +234,7 @@ fun Modifier.nuvioGlassSurface(
         highlight = if (withHighlight) ({ Highlight.Default }) else null,
         shadow = if (withShadow) ({ Shadow.Default }) else null,
         onDrawSurface = {
-            if (tint.alpha > 0f) drawRect(tint)
+            if (styledTint.alpha > 0f) drawRect(styledTint)
         },
     )
 }

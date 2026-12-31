@@ -3011,8 +3011,6 @@ private fun AppearanceSection() {
             ToggleRow(t("Show the date"), settings.clockShowDate, { update { it.copy(clockShowDate = !it.clockShowDate) } }, tag = "setting_clock_date")
             ValueRow(t("Clock on the video"), settings.clockCorner.label, "setting_clock_corner") { update { it.copy(clockCorner = app.tiviate.data.ClockCorner.entries.after(it.clockCorner)) } }
         }
-        // Discussion #83: set once, so folded away. Both builds (the Play build leaves out the old name's icon: AppIcons).
-        Folded(t("App icon"), "setting_app_icon_group") { AppIconPicker() }
     }
 }
 

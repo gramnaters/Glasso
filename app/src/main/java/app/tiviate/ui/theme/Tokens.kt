@@ -31,7 +31,7 @@ object ThemeState {
     var background by mutableStateOf(BackgroundTheme.DARK)
     var glassUiEnabled by mutableStateOf(true)
     var liquidGlassEnabled by mutableStateOf(true)
-    var glassStyle by mutableStateOf(GlassStyle.VIVID)
+    var glassStyle by mutableStateOf(GlassStyle.BALANCED)
     /** 0 (solid) … 60 % see-through panels. */
     var transparency by mutableStateOf(0)
     var animations by mutableStateOf(true)

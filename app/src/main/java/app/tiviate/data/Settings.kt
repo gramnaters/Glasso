@@ -96,11 +96,11 @@ enum class AccentColor(override val english: String, val argb: Long) : Labelled 
 
 enum class BackgroundTheme(override val english: String) : Labelled { DARK("Dark"), BLACK("Black"), BLUE_GREY("Blue grey") }
 
-/** Nuvio-style glass material intensity used by the Kyant/Haze surface layer. */
+/** Nuvio-style Glass UI presets: Dark is denser, Balanced is the default, Vivid is lighter and more refractive. */
 enum class GlassStyle(override val english: String) : Labelled {
+    DARK("Dark"),
+    BALANCED("Balanced"),
     VIVID("Vivid"),
-    FROSTED("Frosted"),
-    CLEAR("Clear"),
 }
 
 enum class FontSize(override val english: String, val scale: Float) : Labelled { SMALL("Small", 0.9f), MEDIUM("Medium", 1.0f), LARGE("Large", 1.15f), XLARGE("Extra large", 1.3f), LARGEST("Largest", 1.6f) }
@@ -581,7 +581,7 @@ data class AppSettings(
     val glassUiEnabled: Boolean = true,
     /** Kyant liquid refraction/blur. Off keeps the lighter static frosted material. */
     val liquidGlassEnabled: Boolean = true,
-    val glassStyle: GlassStyle = GlassStyle.VIVID,
+    val glassStyle: GlassStyle = GlassStyle.BALANCED,
     val navBarMode: String = "ADAPTIVE",
     val navGlassGlow: Boolean = true,
     val fontSize: FontSize = FontSize.MEDIUM,
@@ -1175,7 +1175,7 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         backgroundTheme = enumOr(p[BACKGROUND], BackgroundTheme.DARK),
         glassUiEnabled = p[GLASS_UI] ?: true,
         liquidGlassEnabled = p[LIQUID_GLASS] ?: true,
-        glassStyle = enumOr(p[GLASS_STYLE], GlassStyle.VIVID),
+        glassStyle = enumOr(p[GLASS_STYLE], GlassStyle.BALANCED),
         navBarMode = p[NAV_BAR_MODE] ?: "ADAPTIVE",
         navGlassGlow = p[NAV_GLASS_GLOW] ?: true,
         fontSize = enumOr(p[FONT_SIZE], FontSize.MEDIUM),

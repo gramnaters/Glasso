@@ -393,14 +393,17 @@ fun RowText(label: String, caption: String?, modifier: Modifier = Modifier, colo
     }
 }
 
-/** BitChord-style pill toggle switch: green track when on, dark grey when off, white circular knob. */
+/** Pill toggle switch: accent-gradient track when on, neutral dark track when off, white circular knob. */
 @Composable
 fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
     val knobX by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 3.dp, Tokens.motion(), label = "switch")
     Box(
         modifier
             .size(width = 50.dp, height = 30.dp)
-            .background(if (checked) Tokens.Cyan else Color(0xFF2C2C2E), Tokens.PillShape),
+            .then(
+                if (checked) Modifier.background(Tokens.BrandGradient, Tokens.PillShape)
+                else Modifier.background(Color(0xFF2C2C2E), Tokens.PillShape),
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
