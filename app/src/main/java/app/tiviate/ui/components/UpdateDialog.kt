@@ -37,6 +37,14 @@ import app.tiviate.ui.player.focusSoon
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
 import app.tiviate.ui.theme.Tokens
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.ErrorOutline
+import app.tiviate.ui.glass.nuvioSheetGlass
 import kotlinx.coroutines.launch
 
 /** The update being offered, drawn by the app root over whatever screen is open. */
@@ -53,30 +61,45 @@ fun UpdateDialog(release: Release, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var progress by remember { mutableStateOf<Int?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
     val install = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(install) }
+    val downloading = progress != null && progress!! < 100
     val body = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Tokens.Cyan)
                 Text(tf("Version %s is available", release.version), style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.Bold))
             }
             if (release.notes.isNotBlank()) {
-                Text(plainNotes(release.notes), maxLines = 8, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                Text(
+                    plainNotes(release.notes),
+                    modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                    style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
+                )
             }
             progress?.let { p ->
                 Text(tf("Downloading… %d%%", p), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
-                ProgressLine(p / 100f, Modifier.fillMaxWidth())
+                ProgressLine(p / 100f, Modifier.fillMaxWidth(), height = 6.dp)
             }
-            message?.let { Text(it, style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize)) }
+            message?.let { msg ->
+                val tint = if (isError) Tokens.Danger else Tokens.Cyan
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isError) Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                    Text(msg, style = TextStyle(color = tint, fontSize = Tokens.CaptionSize))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionButton(t("Install"), {
-                    if (progress != null && progress!! < 100) return@ActionButton
+                    if (downloading) return@ActionButton
                     scope.launch {
                         runCatching {
+                            isError = false
+                            message = null
                             progress = 0
                             val apk = UpdateChecker.download(context, graph.http, release) { progress = it }
                             app.tiviate.data.EventLog.note("Update", "${release.version} downloaded (${apk.length() / 1_048_576} MB)")
                             if (!UpdateChecker.install(context, apk)) {
+                                isError = false
                                 message = t("Allow Tiviate to install apps, then press Install again.") +
                                     "\n" + t("Fire TV: Settings → My Fire TV → Developer options → Install unknown apps → Tiviate.")
                             }
@@ -84,10 +107,11 @@ fun UpdateDialog(release: Release, onClose: () -> Unit) {
                             // Report 477: the update "won't install", and the log said nothing; and this said "check", not download.
                             app.tiviate.data.EventLog.problem("Update", "download or install failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(120)}")
                             progress = null
+                            isError = true
                             message = t("Couldn't download the update. Check the connection and try again.")
                         }
                     }
-                }, modifier = Modifier.focusRequester(install), primary = true, tag = "update_install")
+                }, modifier = Modifier.focusRequester(install), primary = true, tag = "update_install", enabled = !downloading, loading = downloading)
                 ActionButton(t("Later"), {
                     scope.launch { graph.settings.update { it.copy(skippedUpdate = release.version) } }
                     onClose()
@@ -98,8 +122,15 @@ fun UpdateDialog(release: Release, onClose: () -> Unit) {
         BottomSheet(onClose, "update_dialog") { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) { body() } }
         return
     }
+    val shape = remember { RoundedCornerShape(24.dp) }
     Box(Modifier.fillMaxSize().background(Tokens.Scrim).testTag("update_dialog"), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(620.dp).background(Tokens.Surface, Tokens.Shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { body() }
+        Column(
+            Modifier.width(620.dp)
+                .nuvioSheetGlass(shape)
+                .border(1.dp, Tokens.GlassRimSoft, shape)
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) { body() }
     }
 }
 

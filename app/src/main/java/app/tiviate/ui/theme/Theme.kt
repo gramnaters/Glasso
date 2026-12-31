@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,22 +35,33 @@ fun TiviateTheme(settings: AppSettings = AppSettings(), content: @Composable () 
     SideEffect { ThemeState.apply(settings) }
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(settings.language) { app.tiviate.ui.I18n.use(context, settings.language) }
-    val colors = darkColorScheme(
-        primary = Tokens.Cyan,
-        onPrimary = Tokens.Background,
-        secondary = Tokens.Blue,
-        background = Tokens.Background,
-        onBackground = Tokens.Text,
-        surface = Tokens.Surface,
-        onSurface = Tokens.Text,
-        surfaceVariant = Tokens.Raised,
-        onSurfaceVariant = Tokens.TextSecondary,
-        border = Tokens.Outline,
-        error = Tokens.Danger,
-    )
+    val cyan = Tokens.Cyan
+    val background = Tokens.Background
+    val surface = Tokens.Surface
+    val raised = Tokens.Raised
+    val outline = Tokens.Outline
+    val colors = remember(cyan, background, surface, raised, outline) {
+        darkColorScheme(
+            primary = cyan,
+            onPrimary = background,
+            secondary = Tokens.Blue,
+            background = background,
+            onBackground = Tokens.Text,
+            surface = surface,
+            onSurface = Tokens.Text,
+            surfaceVariant = raised,
+            onSurfaceVariant = Tokens.TextSecondary,
+            border = outline,
+            error = Tokens.Danger,
+        )
+    }
     val density = LocalDensity.current
+    val fontScale = settings.fontSize.scale
+    val scaledDensity = remember(density, fontScale) {
+        Density(density.density, density.fontScale * fontScale)
+    }
     CompositionLocalProvider(
-        LocalDensity provides Density(density.density, density.fontScale * settings.fontSize.scale),
+        LocalDensity provides scaledDensity,
         LocalBringIntoViewSpec provides ComfortableScroll,
     ) {
         MaterialTheme(colorScheme = colors, typography = typography, content = content)

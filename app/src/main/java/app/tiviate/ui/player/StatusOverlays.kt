@@ -21,7 +21,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.tv.material3.Icon
+import app.tiviate.ui.FormFactor
+import app.tiviate.ui.LocalFormFactor
+import app.tiviate.ui.glass.nuvioSheetGlass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -54,7 +66,7 @@ fun BufferingIndicator(retrying: Int, notice: String? = null) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Spinner()
             if (notice != null) {
-                Text(t(notice), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, textAlign = TextAlign.Center), modifier = Modifier.width(520.dp).background(Tokens.Scrim, Tokens.Shape).padding(12.dp))
+                Text(t(notice), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, textAlign = TextAlign.Center), modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 520.dp).background(Tokens.Scrim, Tokens.Shape).padding(12.dp))
             } else if (retrying > 0) {
                 Text(tf("Reconnecting… (%d)", retrying), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize), modifier = Modifier.background(Tokens.Scrim, Tokens.Shape).padding(horizontal = 12.dp, vertical = 6.dp))
             }
@@ -65,7 +77,10 @@ fun BufferingIndicator(retrying: Int, notice: String? = null) {
 @Composable
 fun PausedBadge() {
     Box(Modifier.fillMaxSize().padding(Tokens.SafeMargin).testTag("paused_badge"), contentAlignment = Alignment.TopStart) {
-        Text("❚❚  Paused", style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold), modifier = Modifier.background(Tokens.Scrim, Tokens.Shape).padding(horizontal = 18.dp, vertical = 10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.background(Tokens.Scrim, Tokens.Shape).padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Icon(Icons.Rounded.Pause, contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(22.dp))
+            Text(t("Paused"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
+        }
     }
 }
 
@@ -78,12 +93,18 @@ fun NumberBadge(text: String) {
 
 @Composable
 fun Toast(text: String) {
-    Box(Modifier.fillMaxSize().padding(bottom = 64.dp), contentAlignment = Alignment.BottomCenter) {
-        Text(text, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize), modifier = Modifier.background(Tokens.Raised, Tokens.Shape).padding(horizontal = 20.dp, vertical = 12.dp))
+    val bottomPad = if (LocalFormFactor.current == FormFactor.PHONE) 96.dp else 64.dp
+    Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = bottomPad), contentAlignment = Alignment.BottomCenter) {
+        Text(
+            text,
+            style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, textAlign = TextAlign.Center),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.nuvioSheetGlass(Tokens.Shape, containerColor = Tokens.Raised).border(1.dp, Tokens.GlassRimSoft, Tokens.Shape).padding(horizontal = 20.dp, vertical = 12.dp),
+        )
     }
 }
 
 /** Friendly, explanatory error screen: what happened, why, and what the viewer can do. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ErrorCard(
     issue: PlaybackIssue,
@@ -98,12 +119,13 @@ fun ErrorCard(
     Box(Modifier.fillMaxSize().background(Tokens.Scrim).testTag("error_card"), contentAlignment = Alignment.Center) {
         Column(
             Modifier
-                .width(640.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 640.dp)
                 // GitHub #100: Down moved the focus to the options behind the card.
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup()
-                .background(Tokens.Surface, Tokens.Shape)
-                .border(1.dp, Tokens.Outline, Tokens.Shape)
+                .nuvioSheetGlass(Tokens.Shape)
+                .border(1.dp, Tokens.GlassRimSoft, Tokens.Shape)
                 .padding(horizontal = 36.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -122,7 +144,7 @@ fun ErrorCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionButton(t("Try again"), onRetry, Modifier.focusRequester(first), primary = true, tag = "error_retry")
                 ActionButton(t("Next channel"), onNext, tag = "error_next")
                 ActionButton(t("Other player"), onExternal, tag = "error_external")

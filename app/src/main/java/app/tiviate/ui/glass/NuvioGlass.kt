@@ -1,15 +1,17 @@
 package app.tiviate.ui.glass
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
@@ -139,7 +141,6 @@ private class NuvioBackdropSourceNode(
     var backdrop: NuvioBackdrop,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
     override fun ContentDrawScope.draw() {
-        drawContent()
         val nodeDensity = requireDensity()
         val contentScope = this
         backdrop.graphicsLayer.record {
@@ -151,11 +152,15 @@ private class NuvioBackdropSourceNode(
                 drawContext.density = previousDensity
             }
         }
+        drawLayer(backdrop.graphicsLayer)
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        backdrop.sourceCoordinates = if (coordinates.isAttached) coordinates else null
-        invalidateDraw()
+        val next = if (coordinates.isAttached) coordinates else null
+        if (backdrop.sourceCoordinates != next) {
+            backdrop.sourceCoordinates = next
+            invalidateDraw()
+        }
     }
 
     override fun onDetach() {
@@ -178,12 +183,14 @@ fun Modifier.nuvioGlassSurface(
     withVibrancy: Boolean = true,
     withHighlight: Boolean = true,
     withShadow: Boolean = false,
+    enableLens: Boolean = true,
 ): Modifier {
     if (!ThemeState.glassUiEnabled) {
         return this.clip(shape).background(fallback.copy(alpha = 1f))
     }
     val style = ThemeState.glassStyle
     val liquid = ThemeState.liquidGlassEnabled
+    val transparencyFactor = (1f - ThemeState.transparency / 100f).coerceIn(0.25f, 1f)
     val blurFactor = when (style) {
         GlassStyle.DARK -> 1.15f
         GlassStyle.BALANCED -> 1.0f
@@ -199,24 +206,24 @@ fun Modifier.nuvioGlassSurface(
         GlassStyle.BALANCED -> 1.0f
         GlassStyle.VIVID -> 0.82f
     }
-    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor).coerceIn(0f, 1f))
+    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor * transparencyFactor).coerceIn(0f, 1f))
     val staticAlpha = when (style) {
         GlassStyle.DARK -> 0.90f
         GlassStyle.BALANCED -> 0.76f
         GlassStyle.VIVID -> 0.68f
-    }
+    } * transparencyFactor
     val effectiveBlur = blurRadius * blurFactor
-    val lensEnabled = liquid
+    val lensEnabled = liquid && enableLens
     val effectiveRefractionHeight = if (lensEnabled) refractionHeight else 0.dp
     val effectiveRefractionAmount = if (lensEnabled) refractionAmount * refractionFactor else 0.dp
     // Static Glass UI: translucent material without Kyant's live refraction/render-effect chain.
     if (!liquid) {
-        return this.clip(shape).background(fallback.copy(alpha = staticAlpha))
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.35f, 0.96f)))
     }
     // Kyant's RenderEffect path starts at Android 12 (API 31). RuntimeShader lens refraction starts at 33;
     // the library no-ops the lens effect on older versions while retaining blur/vibrancy.
     if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceAtLeast(0.82f)))
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.55f, 0.96f)))
     }
     return drawBackdrop(
         backdrop = backdrop,
@@ -264,34 +271,44 @@ fun Modifier.nuvioGlass(
     withShadow = withShadow,
 )
 
-/** Nuvio's floating navigation pill material: dark smoked glass, 24 dp blur/refraction. */
+/** Nuvio's floating navigation pill material: dark smoked glass with blur and edge refraction. */
 @Composable
 fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glow: Boolean = true): Modifier {
     val shape = androidx.compose.foundation.shape.CircleShape
+    val glassOn = ThemeState.glassUiEnabled
+    val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
+    val rimTopAlpha = 0.27f * if (glow) 1f else 0.55f
     return this
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = Color(0xFF1C1C1E).copy(alpha = 0.40f),
-            fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
+            tint = Tokens.Raised.copy(alpha = 0.42f),
+            fallback = Tokens.Surface.copy(alpha = 0.88f),
             blurRadius = 10.dp,
             refractionHeight = 20.dp,
             refractionAmount = 20.dp,
             withShadow = true,
         )
-        .drawBehind {
-            if (!ThemeState.glassUiEnabled) return@drawBehind
+        .drawWithCache {
             val width = 0.75.dp.toPx()
-            val radius = size.height / 2f
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.27f * if (glow) 1f else 0.55f), Color.White.copy(alpha = 0.02f)),
-                ),
-                topLeft = Offset(width / 2, width / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius((radius - width / 2).coerceAtLeast(0f)),
-                style = Stroke(width),
+            val radius = (size.height / 2f - width / 2f).coerceAtLeast(0f)
+            val cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius)
+            val topLeft = Offset(width / 2f, width / 2f)
+            val strokeSize = androidx.compose.ui.geometry.Size(
+                (size.width - width).coerceAtLeast(0f),
+                (size.height - width).coerceAtLeast(0f),
             )
+            val stroke = Stroke(width)
+            val brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = 0.02f)),
+            )
+            onDrawBehind {
+                if (glassOn) {
+                    drawRoundRect(brush = brush, topLeft = topLeft, size = strokeSize, cornerRadius = cornerRadius, style = stroke)
+                } else {
+                    drawRoundRect(color = rimColorOff, topLeft = topLeft, size = strokeSize, cornerRadius = cornerRadius, style = stroke)
+                }
+            }
         }
 }
 
@@ -312,31 +329,33 @@ fun Modifier.nuvioSheetGlass(
     withShadow = true,
 )
 
-/** Small Nuvio card/chip glass recipe. */
+/** Small Nuvio card/chip glass recipe. Set [allowLiveLens] to false for dense small chips/rows. */
 @Composable
 fun Modifier.nuvioCardGlass(
     shape: Shape,
-    tint: Color = Color.White.copy(alpha = 0.075f),
+    tint: Color = Tokens.GlassTint,
     fallback: Color = Tokens.Surface.copy(alpha = 0.94f),
     blurRadius: Dp = 14.dp,
+    allowLiveLens: Boolean = true,
 ): Modifier = nuvioGlassSurface(
-    backdrop = LocalNuvioAmbientBackdrop.current,
+    backdrop = if (allowLiveLens) LocalNuvioAmbientBackdrop.current else null,
     shape = shape,
     tint = tint,
     fallback = fallback,
-    blurRadius = blurRadius,
-    refractionHeight = 8.dp,
-    refractionAmount = 14.dp,
+    blurRadius = if (allowLiveLens) blurRadius else 0.dp,
+    refractionHeight = if (allowLiveLens) 8.dp else 0.dp,
+    refractionAmount = if (allowLiveLens) 14.dp else 0.dp,
     withShadow = false,
+    enableLens = allowLiveLens,
 )
 
 /** A simple glass container for call sites that need a Box wrapper rather than a modifier. */
 @Composable
 fun NuvioGlassBox(
     modifier: Modifier = Modifier,
-    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-    tint: Color = Color.White.copy(alpha = 0.075f),
-    fallback: Color = Color(0xFF171C26).copy(alpha = 0.92f),
+    shape: Shape = Tokens.Shape,
+    tint: Color = Tokens.GlassTint,
+    fallback: Color = Tokens.Surface.copy(alpha = 0.92f),
     content: @Composable () -> Unit,
 ) {
     Box(modifier.nuvioCardGlass(shape = shape, tint = tint, fallback = fallback)) { content() }

@@ -103,13 +103,17 @@ internal fun SyncSection() {
     SectionColumn {
         Heading(t("Sync between devices"))
         Caption(t("Keeps your playlists, favourites, groups, watch progress and settings the same on your devices, without an account with us. When both devices changed since the last sync, the one you sync from wins."))
-        ValueRow(t("Way to sync"), modeLabel(settings.syncMode), "setting_sync_mode") {
-            graph.appScope.launch {
-                graph.settings.update { it.copy(syncMode = MODES[(MODES.indexOf(it.syncMode) + 1) % MODES.size]) }
-            }
-            choosing = null
-            message = null
-        }
+        DropdownValueRow(
+            t("Way to sync"), modeLabel(settings.syncMode), "setting_sync_mode",
+            options = MODES,
+            selected = settings.syncMode,
+            optionLabel = ::modeLabel,
+            onSelect = { mode ->
+                graph.appScope.launch { graph.settings.update { it.copy(syncMode = mode) } }
+                choosing = null
+                message = null
+            },
+        )
         when (settings.syncMode) {
             "cloud" -> CloudSync(onJoined = { show(it, null) })
             "wifi" -> WifiSync(onSync = { run(it) })
@@ -127,10 +131,11 @@ internal fun SyncSection() {
             NavRow(t("Keep this device's setup"), { run(choice, SyncDirection.SEND) }, tag = "setting_sync_send")
             NavRow(t("Use the other setup"), { run(choice, SyncDirection.TAKE) }, tag = "setting_sync_take")
         }
+        val failed = settings.syncLastResult == SyncResult.FAILED.name || (message != null && problem != null && message == problemLabel(problem!!))
         val last = problem?.takeIf { settings.syncLastResult == SyncResult.FAILED.name }?.let(::problemLabel) ?: resultLabel(settings.syncLastResult)
         (message ?: last?.takeIf { settings.syncLastAt > 0 }?.let {
             it + " · " + android.text.format.DateUtils.getRelativeTimeSpanString(settings.syncLastAt)
-        })?.let { Text(it, modifier = Modifier.testTag("setting_sync_status"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold)) }
+        })?.let { Text(it, modifier = Modifier.testTag("setting_sync_status"), style = TextStyle(color = if (failed) Tokens.Danger else Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold)) }
     }
 }
 
@@ -214,23 +219,44 @@ private fun CloudSync(onJoined: suspend (SyncResult) -> Unit) {
             }
         }
         NavRow(t("Change the sync code"), { confirm = "change" }, tag = "sync_cloud_change", caption = t("When the code got out: the old one stops working, and your other devices need the new one."))
-        NavRow(t("Stop syncing on this device"), { work { graph.deviceSync.leaveCloud(); null } }, tag = "sync_cloud_leave")
+        NavRow(t("Stop syncing on this device"), { confirm = "leave" }, tag = "sync_cloud_leave")
         NavRow(t("Delete from the server"), { confirm = "delete" }, tag = "sync_cloud_delete", danger = true, caption = t("For all your devices: the locked copy is deleted and the code stops working. Each device keeps its setup."))
         confirm?.let { what ->
-            Caption(if (what == "change") t("Change the code? Your other devices stop syncing until you enter the new code on them.") else t("Delete your synced setup from the server? Your devices stop syncing."))
+            val prompt = when (what) {
+                "change" -> t("Change the code? Your other devices stop syncing until you enter the new code on them.")
+                "leave" -> t("Stop syncing on this device? Your playlists and settings stay on this device.")
+                else -> t("Delete your synced setup from the server? Your devices stop syncing.")
+            }
+            Caption(prompt)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(if (what == "change") t("Change the code") else t("Delete"), {
-                    confirm = null
-                    work {
-                        if (what == "change") graph.deviceSync.changeCloudCode()?.let { shown = true; t("New code made. Enter it on your other devices.") } ?: unreachable
-                        else if (graph.deviceSync.deleteCloud()) null else unreachable
-                    }
-                }, primary = what == "change", danger = what == "delete", tag = "sync_cloud_confirm")
+                ActionButton(
+                    when (what) {
+                        "change" -> t("Change the code")
+                        "leave" -> t("Stop syncing")
+                        else -> t("Delete")
+                    },
+                    {
+                        confirm = null
+                        work {
+                            when (what) {
+                                "change" -> graph.deviceSync.changeCloudCode()?.let { shown = true; t("New code made. Enter it on your other devices.") } ?: unreachable
+                                "leave" -> { graph.deviceSync.leaveCloud(); null }
+                                else -> if (graph.deviceSync.deleteCloud()) null else unreachable
+                            }
+                        }
+                    },
+                    primary = what == "change",
+                    danger = what != "change",
+                    tag = "sync_cloud_confirm",
+                )
                 ActionButton(t("Cancel"), { confirm = null }, tag = "sync_cloud_cancel")
             }
         }
     }
-    note?.let { Caption(it) }
+    note?.let { n ->
+        val isErr = n == unreachable
+        Text(n, Modifier.padding(horizontal = 16.dp), style = TextStyle(color = if (isErr) Tokens.Danger else Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+    }
 }
 
 /**
@@ -325,6 +351,7 @@ internal fun SyncCodeDialog(onClose: () -> Unit) {
             onEdit = { p -> nav.replaceAll(app.tiviate.ui.Screen.Player); nav.push(app.tiviate.ui.Screen.AddPlaylist(p.type, p.id)) },
         )
         if (lacking) ActionButton(t("Later"), { activity?.recreate() }, tag = "sync_code_later")
+        else ActionButton(t("Cancel"), onClose, tag = "sync_code_cancel")
         }
       }
     }
@@ -344,6 +371,7 @@ private fun WifiSync(onSync: (SyncStore) -> Unit) {
     val peers by remember { graph.deviceSync.peers(host.name) }.collectAsStateWithLifecycle(emptyList())
     var picked by remember { mutableStateOf<app.tiviate.data.backup.DeviceSyncManager.Peer?>(null) }
     var theirCode by remember { mutableStateOf("") }
+    var codeError by remember { mutableStateOf<String?>(null) }
     // Design A: this device's code, the search and the devices found sit in the panel under "Way to sync".
     if (hosting) {
         InfoRow(tf("This device (%s), code:", host.name), caption = t("Open Settings → Sync on the other device too, on the same Wi-Fi.")) {
@@ -352,17 +380,24 @@ private fun WifiSync(onSync: (SyncStore) -> Unit) {
     } else {
         Caption(t("Open Settings → Sync on the other device too, on the same Wi-Fi."))
     }
-    if (peers.isEmpty()) InfoRow(t("Looking for other devices…"), color = Tokens.TextSecondary)
+    if (peers.isEmpty()) InfoRow(t("Looking for other devices…"), color = Tokens.TextSecondary) {
+        app.tiviate.ui.components.Spinner(20.dp)
+    }
     peers.forEachIndexed { i, p ->
-        NavRow(tf("Sync with %s", p.name), { picked = p; theirCode = "" }, tag = "sync_peer_$i")
+        NavRow(tf("Sync with %s", p.name), { picked = p; theirCode = ""; codeError = null }, tag = "sync_peer_$i")
     }
     picked?.let { p ->
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TvTextField(tf("The code %s shows", p.name), theirCode, { theirCode = it.filter(Char::isDigit).take(app.tiviate.data.PhoneLink.MAX_CODE) }, tag = "sync_peer_code",
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+            TvTextField(tf("The code %s shows", p.name), theirCode, { theirCode = it.filter(Char::isDigit).take(app.tiviate.data.PhoneLink.MAX_CODE); codeError = null }, tag = "sync_peer_code",
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, error = codeError)
             ActionButton(t("Sync"), {
                 // 4 digits for the random code, 6 or more for a fixed one.
-                if (theirCode.length == 4 || theirCode.length >= app.tiviate.data.PhoneLink.MIN_FIXED_CODE) onSync(LanStore(graph.http, p.address, theirCode, p.name))
+                if (theirCode.length == 4 || theirCode.length >= app.tiviate.data.PhoneLink.MIN_FIXED_CODE) {
+                    codeError = null
+                    onSync(LanStore(graph.http, p.address, theirCode, p.name))
+                } else {
+                    codeError = t("Enter the 4-digit code (or 6+ digits for a fixed code).")
+                }
             }, tag = "sync_peer_go", primary = true)
         }
     }
@@ -418,7 +453,7 @@ private fun DriveSync() {
             code = null
         }
     }
-    error?.let { Caption(it) }
+    error?.let { Text(it, Modifier.padding(horizontal = 16.dp), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.CaptionSize)) }
 }
 
 @Composable
@@ -428,12 +463,14 @@ private fun WebDavSync() {
     var url by remember(settings.syncWebdavUrl) { mutableStateOf(settings.syncWebdavUrl.orEmpty()) }
     var user by remember(settings.syncWebdavUser) { mutableStateOf(settings.syncWebdavUser.orEmpty()) }
     var pass by remember(settings.syncWebdavPass) { mutableStateOf(settings.syncWebdavPass.orEmpty()) }
+    var saved by remember { mutableStateOf(false) }
     Caption(t("A WebDAV folder you have: Nextcloud, ownCloud, a NAS or a router."))
-    TvTextField(t("Folder address"), url, { url = it.trim() }, tag = "sync_webdav_url", hint = "https://cloud.example.com/remote.php/dav/files/you/Tiviate")
-    TvTextField(t("Username"), user, { user = it.trim() }, tag = "sync_webdav_user", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
-    TvTextField(t("Password"), pass, { pass = it }, tag = "sync_webdav_pass", password = true)
-    ActionButton(t("Save"), {
+    TvTextField(t("Folder address"), url, { url = it.trim(); saved = false }, tag = "sync_webdav_url", hint = "https://cloud.example.com/remote.php/dav/files/you/Tiviate")
+    TvTextField(t("Username"), user, { user = it.trim(); saved = false }, tag = "sync_webdav_user", keyboardType = androidx.compose.ui.text.input.KeyboardType.Text)
+    TvTextField(t("Password"), pass, { pass = it; saved = false }, tag = "sync_webdav_pass", password = true)
+    ActionButton(if (saved) t("Saved") else t("Save"), {
         graph.appScope.launch { graph.settings.update { it.copy(syncWebdavUrl = url.ifEmpty { null }, syncWebdavUser = user.ifEmpty { null }, syncWebdavPass = pass.ifEmpty { null }) } }
+        saved = true
     }, tag = "sync_webdav_save", primary = true)
 }
 

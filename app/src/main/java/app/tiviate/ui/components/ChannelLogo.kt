@@ -4,6 +4,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.luminance
+import app.tiviate.ui.images.lowMemory
 import coil3.request.ImageRequest
 import coil3.compose.LocalPlatformContext
 import androidx.compose.ui.platform.LocalDensity
@@ -137,21 +139,36 @@ fun imageCandidates(vararg urls: String?): List<String> =
         .flatMap { url -> if (url.startsWith("http://")) listOf("https://" + url.removePrefix("http://"), url) else listOf(url) }
         .distinct()
 
+private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
+
 /** An image that tries each candidate URL in turn and shows nothing (just its background) if all fail. */
 @Composable
-fun RemoteImage(url: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun RemoteImage(
+    url: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    targetSize: Dp? = null,
+) {
     val candidates = remember(url) { ImageHosts.shared.order(imageCandidates(url)) }
     var index by remember(candidates) { mutableIntStateOf(0) }
     val current = candidates.getOrNull(index) ?: return
+    val context = LocalPlatformContext.current
+    val density = LocalDensity.current
+    val px = targetSize?.let { with(density) { it.roundToPx().coerceAtLeast(1) } }
+    val request = remember(current, px, context) {
+        val builder = ImageRequest.Builder(context).data(current)
+        if (px != null) builder.size(px)
+        builder.build()
+    }
     AsyncImage(
-        model = current, contentDescription = null, contentScale = contentScale, modifier = modifier,
+        model = request, contentDescription = null, contentScale = contentScale, modifier = modifier,
         onError = { ImageHosts.shared.failed(current); index++ },
         onSuccess = { ImageHosts.shared.worked(current) },
     )
 }
 
 fun monogramInitials(name: String): String {
-    val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    val words = name.split(NON_ALNUM).filter { it.isNotEmpty() }
     return when {
         words.isEmpty() -> "?"
         words.size == 1 -> words[0].take(2).uppercase()
@@ -168,29 +185,40 @@ fun ChannelLogo(channel: ChannelEntity, baseSize: Dp, modifier: Modifier = Modif
     val size = if (app.tiviate.ui.theme.ThemeState.bigLogos) baseSize * 1.2f else baseSize // still fits the 58-64 dp rows
     val guideFirst = app.tiviate.ui.theme.ThemeState.guideLogosFirst
     val local = LocalLogos.byName
-    val candidates = remember(channel.logoUrl, channel.logoFallback, guideFirst, local) { logoCandidates(channel, guideFirst, local) }
+    val candidates = remember(channel.logoUrl, channel.logoFallback, channel.name, channel.tvgName, channel.tvgId, guideFirst, local) {
+        logoCandidates(channel, guideFirst, local)
+    }
     var index by remember(candidates) { mutableIntStateOf(0) }
     val url = candidates.getOrNull(index)
     var loaded by remember(url) { mutableStateOf(false) }
-    // The letters show only if no logo arrived soon (or none exists): a saved logo appears without a flash.
-    var showMonogram by remember(url) { mutableStateOf(url == null) }
-    LaunchedEffect(url) { if (url != null) { kotlinx.coroutines.delay(400); if (!loaded) showMonogram = true } }
-    val px = with(LocalDensity.current) { size.roundToPx() }
+    var failedAll by remember(candidates) { mutableStateOf(candidates.isEmpty()) }
+    val px = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
     val context = LocalPlatformContext.current
-    // Decoded at twice the tile size: the TV scales the whole picture up to 4K, so small logos stay crisp.
-    val request = remember(url, px) { url?.let { ImageRequest.Builder(context).data(it).size(px * 2).build() } }
-    // The grey tile is only a placeholder: a logo that arrived stands on its own (report #184, Sofiane).
-    Box(modifier.size(size).clip(Tokens.LogoShape).background(if (loaded) Color.Transparent else Tokens.Raised), contentAlignment = Alignment.Center) {
-        if (showMonogram && !loaded) Monogram(channel.name, size)
-        if (request != null) {
+    val isLowMem = remember(context) { lowMemory(context) }
+    // Low-RAM devices decode at exact tile size (1x); higher-RAM TVs decode up to 2x for 4K upscaling.
+    val decodePx = if (isLowMem) px else px * 2
+    val filterQuality = if (isLowMem) FilterQuality.Low else FilterQuality.High
+    val request = remember(url, decodePx, context) { url?.let { ImageRequest.Builder(context).data(it).size(decodePx).build() } }
+    // The placeholder stays subtle while loading; a loaded logo stands on its own (report #184, Sofiane).
+    val bg = when {
+        loaded -> Color.Transparent
+        url != null && !failedAll -> Color.White.copy(alpha = 0.06f)
+        else -> Tokens.Raised
+    }
+    Box(modifier.size(size).clip(Tokens.LogoShape).background(bg), contentAlignment = Alignment.Center) {
+        if ((url == null || failedAll) && !loaded) Monogram(channel.name, size)
+        if (request != null && url != null) {
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.High,
+                filterQuality = filterQuality,
                 modifier = Modifier.fillMaxSize().padding(2.dp),
-                onSuccess = { loaded = true; LogoUrls.worked(url!!) },
-                onError = { LogoUrls.failed(url!!); index++ },
+                onSuccess = { loaded = true; LogoUrls.worked(url) },
+                onError = {
+                    LogoUrls.failed(url)
+                    if (index + 1 < candidates.size) index++ else failedAll = true
+                },
             )
         }
     }
@@ -198,10 +226,11 @@ fun ChannelLogo(channel: ChannelEntity, baseSize: Dp, modifier: Modifier = Modif
 
 @Composable
 fun Monogram(name: String, size: Dp) {
+    val ink = if (Tokens.Cyan.luminance() > 0.55f) Color(0xFF0A0E14) else Tokens.Text
     Box(Modifier.fillMaxSize().background(Tokens.BrandGradient, alpha = 0.55f), contentAlignment = Alignment.Center) {
         Text(
             monogramInitials(name),
-            color = Tokens.Text,
+            color = ink,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.34f).sp,
         )

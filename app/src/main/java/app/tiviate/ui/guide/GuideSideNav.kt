@@ -280,7 +280,7 @@ fun GroupsColumn(
         }
         // Room inside the list for the focused row's zoom and ring, which the list's clip would cut flat.
         LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            items(shown.size) { i ->
+            items(shown.size, key = { i -> when (val e = shown[i]) { is GroupEntry.Pick -> "p:${e.category}"; is GroupEntry.SwitchPlaylist -> "s:${e.playlist.id}"; is GroupEntry.Header -> "h:${e.playlist?.id ?: -1}" } }) { i ->
                 val e = shown[i]
                 if (e is GroupEntry.Header && e.playlist == null) {
                     Text(

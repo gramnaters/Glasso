@@ -37,6 +37,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +92,7 @@ fun PhoneGuide(modifier: Modifier = Modifier.fillMaxSize(), embedded: Boolean = 
     app.tiviate.ui.guide.GuideTextSize(settings) { PhoneGuideBody(modifier, embedded) }
 }
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
     val graph = LocalGraph.current
@@ -117,7 +129,15 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
 
     Column((if (embedded) modifier else modifier.background(Tokens.Background)).testTag("phone_guide")) {
         var pickingPlaylist by remember { mutableStateOf(false) }
-        if (pickingPlaylist) PlaylistPicker(playlists, playlist?.id, { vm.switchPlaylist(it.id) }) { pickingPlaylist = false }
+        if (pickingPlaylist) {
+            if (embedded) {
+                androidx.compose.ui.window.Dialog({ pickingPlaylist = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                    PlaylistPicker(playlists, playlist?.id, { vm.switchPlaylist(it.id) }) { pickingPlaylist = false }
+                }
+            } else {
+                PlaylistPicker(playlists, playlist?.id, { vm.switchPlaylist(it.id) }) { pickingPlaylist = false }
+            }
+        }
         GroupChips(
             all = remember(groups, playlists, playlist?.id, customGroups, settings.showAllChannels, settings.showFavoritesGroup, settings.showRecentGroup, settings.favoritesOnly, showCatchup, settings.allPlaylistsChannels) {
                 groupEntries(groups, playlists, playlist?.id, customGroups, settings.showAllChannels, settings.showFavoritesGroup, settings.showRecentGroup, settings.favoritesOnly, showCatchup, allPlaylistsChannels = settings.allPlaylistsChannels)
@@ -150,10 +170,16 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
             val stripPx = with(LocalDensity.current) { stripWidth.toPx() }
             val logoPx = with(LocalDensity.current) { LOGO_COLUMN.toPx() }
             val listState = rememberLazyListState()
-            val first = listState.firstVisibleItemIndex
-            val visibleRefs = (first until minOf(first + 14, items.itemCount)).mapNotNull { if (it < items.itemCount) items.peek(it)?.epgRef else null }
             val slot = state.floorToSlot(viewStart)
-            LaunchedEffect(slot, visibleRefs) { vm.ensureProgrammes(visibleRefs, slot - state.slotMs, slot + windowMs + state.slotMs) }
+            LaunchedEffect(listState, slot, windowMs, items.itemCount) {
+                snapshotFlow { listState.firstVisibleItemIndex }
+                    .distinctUntilChanged()
+                    .debounce(100)
+                    .collect { first ->
+                        val refs = (first until minOf(first + 14, items.itemCount)).mapNotNull { if (it < items.itemCount) items.peek(it)?.epgRef else null }
+                        vm.ensureProgrammes(refs, slot - state.slotMs, slot + windowMs + state.slotMs)
+                    }
+            }
             LaunchedEffect(category) { listState.scrollToItem(0) }
             // Open on the playing channel, like the TV guide does: the phone guide otherwise always
             // started at the top of the list, including every time the bottom bar switched to it.
@@ -215,30 +241,34 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
                     // Now has gone off the screen: the button back to it shows, and the list keeps room under it so no row
                     // stays hidden beneath (it covered the last rows, and showed after the smallest drag).
                     val nowGone = now < viewStart || now >= viewStart + windowMs
-                    val guideHaze = LocalHazeState.current
+                    val barPad = if (embedded) (if (NavBarPrefs.mode == NavBarMode.CLASSIC) 68.dp else 96.dp) else 0.dp
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (guideHaze != null) Modifier.hazeSource(guideHaze) else Modifier)
                             .testTag("phone_guide_rows"),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = (if (nowGone) 76.dp else 0.dp) + if (embedded) 96.dp else 0.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = (if (nowGone) 76.dp else 0.dp) + barPad),
                     ) {
                         items(count = items.itemCount, key = items.itemKey { it.id }, contentType = { "row" }) { i ->
                             val channel = items[i]
                             val rowList = channel?.epgRef?.let { vm.programmes[it] }.orEmpty()
                             val guideLoaded = channel?.epgRef?.let { vm.programmes.containsKey(it) } ?: true
                             val empty = remember(rowList, viewStart, windowMs) { state.emptyBlocks(rowList, viewStart - app.tiviate.ui.guide.SLIDE_STEP_MS, viewStart + windowMs + app.tiviate.ui.guide.SLIDE_STEP_MS) }
+                            val latestViewStart by androidx.compose.runtime.rememberUpdatedState(viewStart)
+                            val latestRowList by androidx.compose.runtime.rememberUpdatedState(rowList)
                             Box(
-                                Modifier.fillMaxWidth().testTag("phone_guide_row_$i").pointerInput(channel?.id, viewStart, rowList) {
-                                    detectTapGestures { pos ->
-                                        val ch = channel ?: return@detectTapGestures
-                                        haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        if (pos.x < logoPx) { watch(ch); return@detectTapGestures }
-                                        val at = viewStart + ((pos.x - logoPx) / stripPx * windowMs).toLong()
-                                        details = ch to state.blockAt(rowList, at)
-                                    }
-                                },
+                                Modifier.fillMaxWidth()
+                                    .semantics(mergeDescendants = true) { role = Role.Button }
+                                    .testTag("phone_guide_row_$i")
+                                    .pointerInput(channel?.id, logoPx, stripPx, windowMs) {
+                                        detectTapGestures { pos ->
+                                            val ch = channel ?: return@detectTapGestures
+                                            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                            if (pos.x < logoPx) { watch(ch); return@detectTapGestures }
+                                            val at = latestViewStart + ((pos.x - logoPx) / stripPx * windowMs).toLong()
+                                            details = ch to state.blockAt(latestRowList, at)
+                                        }
+                                    },
                             ) {
                                 GuideRow(
                                     channel = channel,
@@ -268,13 +298,20 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
                     // it showed only in the gaps between tiles, in pieces.
                     NowLine(viewStart, windowMs, now, stripWidth, channelWidth = LOGO_COLUMN, slide = slide)
                     if (items.itemCount == 0) {
-                        Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+                        when (items.loadState.refresh) {
+                            is androidx.paging.LoadState.Loading -> app.tiviate.ui.components.Spinner(36.dp, Modifier.align(Alignment.Center))
+                            is androidx.paging.LoadState.Error -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(t("Couldn't load channels"), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.BodySize))
+                                ActionButton(t("Retry"), { items.retry() })
+                            }
+                            else -> Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+                        }
                     }
                     // Moved away from now: a small button back to it, over the grid's corner.
                     if (nowGone) {
                         app.tiviate.ui.components.FocusSurface(
                             onClick = { state.backToNow(System.currentTimeMillis(), emptyList()); viewStart = state.viewStartMs },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (embedded) 96.dp else 16.dp).height(44.dp).testTag("phone_guide_now"),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (embedded) barPad else 16.dp).height(48.dp).testTag("phone_guide_now"),
                             container = Tokens.Cyan, shape = Tokens.PillShape, scale = 1f,
                         ) {
                             Row(Modifier.align(Alignment.Center).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -290,16 +327,23 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
         if (!embedded) PhoneBottomBar(PhoneTab.GUIDE)
     }
     details?.let { (ch, block) ->
-        ProgrammeDetails(ch, block, now, onWatch = {
-            details = null
-            // A programme that already aired plays from the archive when the channel has one.
-            if (block.stopMs <= System.currentTimeMillis() && vm.playCatchup(ch, block)) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                if (!embedded) nav.replaceAll(Screen.Player)
-            } else {
-                watch(ch)
-            }
-        }, onClose = { details = null })
+        val body = @Composable {
+            ProgrammeDetails(ch, block, now, onWatch = {
+                details = null
+                // A programme that already aired plays from the archive when the channel has one.
+                if (block.stopMs <= System.currentTimeMillis() && vm.playCatchup(ch, block)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (!embedded) nav.replaceAll(Screen.Player)
+                } else {
+                    watch(ch)
+                }
+            }, onClose = { details = null })
+        }
+        if (embedded) {
+            androidx.compose.ui.window.Dialog({ details = null }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { body() }
+        } else {
+            body()
+        }
     }
 }
 
@@ -367,6 +411,7 @@ internal fun ProgrammeDetails(ch: ChannelEntity, block: FocusBlock, now: Long, o
 }
 
 /** A programme's details over the bottom of the guide, with Watch. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgrammeSheet(
     channel: ChannelEntity, block: FocusBlock, now: Long, onWatch: () -> Unit, onClose: () -> Unit,
@@ -387,14 +432,16 @@ private fun ProgrammeSheet(
                 Text("${formatTime(block.startMs)} – ${formatTime(block.stopMs)}", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
                 if (p?.isNew == true) app.tiviate.ui.components.NewBadge()
             }
-            p?.description?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            p?.description?.let {
+                Text(it, modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()), style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize))
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionButton(t("Watch"), onWatch, primary = true, tag = "phone_watch")
                 // Still to come: a reminder shortly before it starts.
-                if (p != null && p.startMs > System.currentTimeMillis() && reminded != null) {
+                if (p != null && p.startMs > now && reminded != null) {
                     ActionButton(if (reminded) t("Cancel reminder") else t("Remind me"), { onRemind(p) }, tag = "phone_remind")
                 }
-                if (p != null && onRecord != null && p.stopMs > System.currentTimeMillis()) ActionButton(if (recording) t("Cancel recording") else t("Record"), { onRecord(p) }, tag = "phone_record")
+                if (p != null && onRecord != null && p.stopMs > now) ActionButton(if (recording) t("Cancel recording") else t("Record"), { onRecord(p) }, tag = "phone_record")
                 ActionButton(t("Close"), onClose)
             }
             if (p != null && series != null) ActionButton(if (series) t("Stop recording the series") else t("Record series"), onSeries, tag = "phone_record_series")

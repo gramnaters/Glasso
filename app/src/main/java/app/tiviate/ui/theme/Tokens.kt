@@ -119,17 +119,24 @@ object Tokens {
     val InfoScrim: Color get() = Color.Black.copy(alpha = 0.86f * (1f - ThemeState.infoBarTransparency / 100f))
     val ScrimSoft: Color get() = Color.Black.copy(alpha = 0.58f * (1f - ThemeState.transparency / 100f))
 
+    private data class AccentKey(val accent: Color, val bg: BackgroundTheme)
+    @Volatile private var brandCache: Pair<Color, Brush>? = null
+    @Volatile private var focusedCache: Pair<AccentKey, Color>? = null
+    @Volatile private var selectedCache: Pair<AccentKey, Color>? = null
+
     /** Accent-derived brand gradient; it follows the selected accent instead of staying cyan/blue. */
     val BrandGradient: Brush
         get() {
             val accent = Cyan
+            val cached = brandCache
+            if (cached != null && cached.first == accent) return cached.second
             return Brush.horizontalGradient(
                 listOf(
                     androidx.compose.ui.graphics.lerp(accent, Color.White, 0.30f),
                     accent,
                     androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.16f),
                 ),
-            )
+            ).also { brandCache = accent to it }
         }
 
     /** TVs draw Tiviate at 960 × 540 dp (2× on a 1080p panel), so margins stay small: 24 dp = 48 px. */
@@ -141,10 +148,37 @@ object Tokens {
     val RowShape = RoundedCornerShape(18.dp)
     val PillShape = RoundedCornerShape(50)
 
+    /** Subtle hairline divider and glass surface/rim alphas shared across panels and controls. */
+    val Divider = Color.White.copy(alpha = 0.08f)
+    val GlassTintSubtle = Color.White.copy(alpha = 0.055f)
+    val GlassTint = Color.White.copy(alpha = 0.075f)
+    val GlassTintStrong = Color.White.copy(alpha = 0.10f)
+    val GlassRim = Color.White.copy(alpha = 0.28f)
+    val GlassRimSoft = Color.White.copy(alpha = 0.12f)
+    val FocusTint = Color.White.copy(alpha = 0.16f)
+    val CardSurface: Color get() = Surface
+    val CardOutline: Color get() = Outline
+    val SwitchOffTrack: Color get() = androidx.compose.ui.graphics.lerp(Outline, Color.White, 0.08f)
+    val SwitchDarkKnob = Color(0xFF111111)
+
     /** Focused rows and cards: a glow of the accent over the raised surface (white text stays readable). */
-    val Focused: Color get() = Cyan.copy(alpha = 0.38f).compositeOver(Raised)
+    val Focused: Color
+        get() {
+            val accent = Cyan
+            val key = AccentKey(accent, ThemeState.background)
+            val cached = focusedCache
+            if (cached != null && cached.first == key) return cached.second
+            return accent.copy(alpha = 0.38f).compositeOver(Raised).also { focusedCache = key to it }
+        }
     /** The selected (current) item when not focused: a faint accent tint. */
-    val Selected: Color get() = Cyan.copy(alpha = 0.12f).compositeOver(Surface)
+    val Selected: Color
+        get() {
+            val accent = Cyan
+            val key = AccentKey(accent, ThemeState.background)
+            val cached = selectedCache
+            if (cached != null && cached.first == key) return cached.second
+            return accent.copy(alpha = 0.12f).compositeOver(Surface).also { selectedCache = key to it }
+        }
 
     val LogoShape: Shape get() = when (ThemeState.logoStyle) {
         LogoStyle.ROUNDED -> SmallShape

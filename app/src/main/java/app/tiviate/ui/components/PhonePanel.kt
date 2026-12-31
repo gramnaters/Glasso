@@ -40,8 +40,15 @@ import app.tiviate.data.PhoneLink
 import app.tiviate.ui.LocalGraph
 import app.tiviate.ui.t
 import app.tiviate.ui.theme.Tokens
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.tiviate.ui.glass.nuvioCardGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * "Easier with your phone": the address, a QR code that opens it with the code filled in, and the code. What the
@@ -57,26 +64,34 @@ fun PhonePanel(
     val receive by rememberUpdatedState(onReceive)
     val ask by rememberUpdatedState(onAsk)
     var status by remember { mutableStateOf<String?>(null) }
+    var retryTick by remember { mutableIntStateOf(0) }
+    val receivedText = t("Received from your phone.")
     // The viewer's choice in Settings → Remote control → Fixed code (off: a new random code each time).
     val fixedCode = LocalGraph.current.settings.latest.phoneFixedCode
-    val link = remember(form) {
+    val link = remember(form, retryTick) {
         PhoneLink(form, onAsk = if (onAsk == null) null else { fields -> kotlinx.coroutines.runBlocking { ask?.invoke(fields) ?: "{}" } }, fixedCode = fixedCode) { fields ->
             scope.launch(Dispatchers.Main) {
-                status = t("Received from your phone.")
                 receive(fields)
+                status = receivedText
             }
         }
     }
-    var running by remember { mutableStateOf(false) }
+    var running by remember(link) { mutableStateOf(false) }
+    LaunchedEffect(link) {
+        running = withContext(Dispatchers.IO) { runCatching { link.start() }.getOrDefault(false) }
+    }
     DisposableEffect(link) {
-        running = link.start()
         onDispose { link.stop() }
     }
-    val code by link.code.collectAsState()
-    val address = remember(running) { if (running) link.address() else null }
+    val code by link.code.collectAsStateWithLifecycle()
+    val address = remember(link, running) { if (running) link.address() else null }
+    val cardShape = remember { RoundedCornerShape(22.dp) }
     // A rounded panel as in Settings: a phone badge and title, the steps, the code beside the QR in a pill.
     Column(
-        modifier.background(Tokens.Surface, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(18.dp).testTag("phone_panel"),
+        modifier.nuvioCardGlass(cardShape, fallback = Tokens.Surface.copy(alpha = 0.94f))
+            .border(1.dp, Tokens.GlassRimSoft, cardShape)
+            .padding(18.dp)
+            .testTag("phone_panel"),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,19 +100,20 @@ fun PhonePanel(
         }
         if (address == null) {
             Text(t("Connect this TV to your Wi-Fi or network to send the details from a phone."), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+            ActionButton(t("Retry"), { retryTick++ }, tag = "phone_panel_retry")
             return@Column
         }
         Step(1, t("Connect your phone to the same Wi-Fi as this TV."))
         Step(2, t("Scan the code with the phone's camera, or open this address in its browser:"))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            QrImage("$address/?code=$code", 108.dp, Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).testTag("phone_qr"))
+            QrImage("$address/?code=$code", 108.dp, Modifier.clip(RoundedCornerShape(14.dp)).testTag("phone_qr"))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(address, modifier = Modifier.testTag("phone_address"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
                 Text(t("Code"), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
                 Text(
                     code,
-                    modifier = Modifier.background(Tokens.Selected, Tokens.PillShape).padding(horizontal = 14.dp, vertical = 2.dp).testTag("phone_code"),
-                    style = TextStyle(color = Tokens.Cyan, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
+                    modifier = Modifier.background(Tokens.Selected, Tokens.PillShape).padding(horizontal = 14.dp, vertical = 6.dp).testTag("phone_code"),
+                    style = TextStyle(color = Tokens.Cyan, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, fontFeatureSettings = "tnum"),
                 )
             }
         }
@@ -126,8 +142,15 @@ private fun Step(n: Int, text: String) {
 /** [text] as a QR code: dark modules on white, with the quiet zone phones need around it. */
 @Composable
 fun QrImage(text: String, size: Dp, modifier: Modifier = Modifier) {
-    val grid = remember(text) { QrCode.encode(text) } ?: return
-    Canvas(modifier.size(size).semantics { contentDescription = text }) {
+    val grid = remember(text) { QrCode.encode(text) }
+    val description = t("QR code")
+    if (grid == null) {
+        Box(modifier.size(size).background(Tokens.Raised, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Text(t("QR code unavailable"), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+        }
+        return
+    }
+    Canvas(modifier.size(size).semantics { contentDescription = description }) {
         val quiet = 4
         val n = grid.size + 2 * quiet
         val cell = this.size.width / n

@@ -161,17 +161,18 @@ private val COLUMN = 44.dp
 
 @Composable
 private fun TableHeader(g: Standings.Group, wide: Boolean) {
+    val colW = if (wide) COLUMN else 30.dp
     Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (g.name.isNotBlank()) Text(g.name, style = TextStyle(color = Tokens.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold))
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("#", modifier = Modifier.width(30.dp), style = headerStyle())
-            Text(t("Team"), modifier = Modifier.weight(1f).padding(start = 40.dp), style = headerStyle())
-            Cell(t("P"), header = true)
-            Cell(t("W"), header = true)
-            g.draws?.let { Cell(t(it), header = true) }
-            Cell(t("L"), header = true)
+        Row(Modifier.fillMaxWidth().padding(start = if (wide) 18.dp else 8.dp, end = if (wide) 12.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("#", modifier = Modifier.width(if (wide) 30.dp else 22.dp), style = headerStyle())
+            Text(t("Team"), modifier = Modifier.weight(1f).padding(start = if (wide) 40.dp else 28.dp), style = headerStyle())
+            Cell(t("P"), header = true, width = colW)
+            Cell(t("W"), header = true, width = colW)
+            g.draws?.let { Cell(t(it), header = true, width = colW) }
+            Cell(t("L"), header = true, width = colW)
             if (wide) Cell(t("+/-"), header = true)
-            Cell(t("Pts"), header = true)
+            Cell(t("Pts"), header = true, width = colW)
             if (wide) Cell(t("Streak"), header = true, width = 64.dp)
             if (wide) Cell(t("Last 10"), header = true, width = 72.dp)
         }
@@ -180,25 +181,26 @@ private fun TableHeader(g: Standings.Group, wide: Boolean) {
 
 @Composable
 private fun TableRow(row: Standings.Row, draws: Boolean, wide: Boolean, followed: Boolean, modifier: Modifier, onOpen: () -> Unit) {
-    FocusSurface(onClick = onOpen, onLongClick = onOpen, modifier = modifier.fillMaxWidth(), shape = Tokens.RowShape, scale = 1.01f) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    val colW = if (wide) COLUMN else 30.dp
+    FocusSurface(onClick = onOpen, onLongClick = onOpen, modifier = modifier.fillMaxWidth(), shape = Tokens.RowShape, scale = if (wide) 1.01f else 1f) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             // The zone (Champions League, relegation) as a coloured edge.
-            Box(Modifier.width(6.dp).height(36.dp).background(row.zoneColor?.let { Color(0xFF000000 or it.toLong()) } ?: Color.Transparent, RoundedCornerShape(3.dp)))
-            Text("${row.position}", modifier = Modifier.padding(start = 12.dp).width(30.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize, fontWeight = FontWeight.Bold))
-            TeamLogo(row.logo, row.short, 28.dp)
-            Row(Modifier.weight(1f).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.width(if (wide) 6.dp else 4.dp).height(36.dp).background(row.zoneColor?.let { Color(0xFF000000 or it.toLong()) } ?: Color.Transparent, RoundedCornerShape(3.dp)))
+            Text("${row.position}", modifier = Modifier.padding(start = if (wide) 12.dp else 4.dp).width(if (wide) 30.dp else 22.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+            TeamLogo(row.logo, row.short, if (wide) 28.dp else 22.dp)
+            Row(Modifier.weight(1f).padding(start = if (wide) 12.dp else 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(row.name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
-                if (followed) Icon(Icons.Rounded.Star, contentDescription = t("Following"), tint = Tokens.Selector, modifier = Modifier.size(15.dp))
+                if (followed) Icon(Icons.Rounded.Star, contentDescription = t("Following"), tint = Tokens.Selector, modifier = Modifier.size(14.dp))
             }
-            Cell(row.played)
-            Cell(row.wins)
-            if (draws) Cell(row.draws)
-            Cell(row.losses)
+            Cell(row.played, width = colW)
+            Cell(row.wins, width = colW)
+            if (draws) Cell(row.draws, width = colW)
+            Cell(row.losses, width = colW)
             if (wide) Cell(row.diff)
-            Cell(row.points, bold = true)
+            Cell(row.points, bold = true, width = colW)
             if (wide) Cell(row.streak, width = 64.dp)
             if (wide) Cell(row.lastTen, width = 72.dp)
-            Box(Modifier.width(12.dp))
+            Box(Modifier.width(if (wide) 12.dp else 6.dp))
         }
     }
 }
@@ -354,15 +356,25 @@ private fun GameLine(g: Game, teamId: String, hideScore: Boolean, modifier: Modi
         g.state == GameState.LIVE -> if (hideScore) t("Live") else g.status ?: t("Live")
         else -> null
     }
-    FocusSurface(onClick = onClick, onLongClick = onHold, modifier = modifier.fillMaxWidth(), shape = Tokens.RowShape, scale = 1.01f) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                dayLabel(g.startMs, now) + if (g.timeValid) " · " + formatTime(g.startMs) else "", modifier = Modifier.width(170.dp), maxLines = 1,
-                style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
-            )
-            them?.let { TeamLogo(it.logo, it.short, 26.dp) }
-            Text(vs, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.Medium))
-            result?.let { StatusPill(g.state, it) }
+    val whenText = dayLabel(g.startMs, now) + if (g.timeValid) " · " + formatTime(g.startMs) else ""
+    val narrow = app.tiviate.ui.LocalFormFactor.current == app.tiviate.ui.FormFactor.PHONE
+    FocusSurface(onClick = onClick, onLongClick = onHold, modifier = modifier.fillMaxWidth(), shape = Tokens.RowShape, scale = if (narrow) 1f else 1.01f) {
+        if (narrow) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                them?.let { TeamLogo(it.logo, it.short, 28.dp) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(vs, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.Medium))
+                    Text(whenText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                }
+                result?.let { StatusPill(g.state, it) }
+            }
+        } else {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(whenText, modifier = Modifier.width(170.dp), maxLines = 1, style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                them?.let { TeamLogo(it.logo, it.short, 26.dp) }
+                Text(vs, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.Medium))
+                result?.let { StatusPill(g.state, it) }
+            }
         }
     }
 }

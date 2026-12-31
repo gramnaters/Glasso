@@ -24,8 +24,10 @@ internal fun searchSettings(query: String, all: List<SettingInfo> = CATALOGUE, t
     }.sortedBy { it.first }.map { it.second }
 }
 
+private val DIACRITICS = Regex("\\p{M}+")
+
 /** Lower case without accents: "télé" finds "Télé" and "tele". */
-private fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+private fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(DIACRITICS, "")
 
 /** A row's name as the list shows it ("Move everything to %s" has no device to name here). */
 internal fun searchLabel(info: SettingInfo) = t(info.label).replace("%s", "…").replace("%d", "…")

@@ -1,5 +1,11 @@
 package app.tiviate.ui.organise
 
+import androidx.compose.material.icons.rounded.Check
+
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.foundation.border
+
 import app.tiviate.ui.components.ListFocusRoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,8 +64,9 @@ fun DialogFrame(title: String, tag: String, width: Int = 620, onDismiss: (() -> 
         }
         return
     }
+    if (onDismiss != null) androidx.activity.compose.BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize().background(Tokens.ScrimSoft).testTag(tag), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(width.dp).nuvioCardGlass(Tokens.Shape).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.width(width.dp).nuvioCardGlass(Tokens.Shape).border(1.dp, Tokens.GlassRimSoft, Tokens.Shape).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
             content()
         }
@@ -99,18 +106,21 @@ fun AssignGuideDialog(channel: ChannelEntity, onDismiss: (() -> Unit)? = null, o
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf(channel.name) }
     var choices by remember { mutableStateOf<List<GuideChoice>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
     val first = remember { FocusRequester() }
     // What's on now on each guide channel, to tell look-alikes apart (an imd-tv idea).
     var onNow by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(query) {
+        loading = true
         delay(250)
         choices = graph.channels.guideChannels(channel.playlistId, query)
+        loading = false
         onNow = graph.channels.nowNext(choices.map { it.ref }).mapNotNull { (ref, nn) -> nn.now?.title?.let { ref to it } }.toMap()
     }
     LaunchedEffect(Unit) { focusSoon(first) }
     DialogFrame(tf("Guide for %s", channel.name), "assign_guide_dialog", width = 760, onDismiss = onDismiss) {
-        TvTextField(t("Search the guide"), query, { query = it }, Modifier.focusRequester(first), tag = "assign_guide_search")
-        LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = ListFocusRoom) {
+        TvTextField(t("Search the guide"), query, { query = it }, Modifier.focusRequester(first), tag = "assign_guide_search", pasteable = false)
+        LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = ListFocusRoom) {
             item(key = "auto") {
                 Row(t("Automatic (match by name)"), channel.epgOverride == null) {
                     scope.launch { graph.channels.assignGuide(channel, null); onDone() }
@@ -127,7 +137,7 @@ fun AssignGuideDialog(channel: ChannelEntity, onDismiss: (() -> Unit)? = null, o
                 }
             }
         }
-        if (choices.isEmpty()) Text(t("Nothing in the guide matches."), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+        if (!loading && choices.isEmpty()) Text(t("Nothing in the guide matches."), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
     }
 }
 
@@ -136,7 +146,7 @@ fun AssignGuideDialog(channel: ChannelEntity, onDismiss: (() -> Unit)? = null, o
 fun AddToGroupDialog(playlistId: Long, keys: List<String>, onDismiss: (() -> Unit)? = null, onDone: (String?) -> Unit) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
-    val groups by graph.channels.customGroups().collectAsState(initial = emptyList<CustomGroupEntity>())
+    val groups by graph.channels.customGroups().collectAsStateWithLifecycle(initialValue = emptyList<CustomGroupEntity>())
     var creating by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(first) }
@@ -151,7 +161,8 @@ fun AddToGroupDialog(playlistId: Long, keys: List<String>, onDismiss: (() -> Uni
         return
     }
     DialogFrame(t("Add to group"), "add_to_group_dialog", onDismiss = onDismiss) {
-        LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = ListFocusRoom) {
+        if (groups.isEmpty()) Text(t("No custom groups yet. Create one below."), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+        LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = ListFocusRoom) {
             item(key = "new") { Row(t("New group…"), false, Modifier.focusRequester(first)) { creating = true } }
             items(groups, key = { it.id }) { g ->
                 Row(g.name, false) { scope.launch { graph.channels.addToCustomGroup(g.id, playlistId, keys); onDone(g.name) } }
@@ -162,10 +173,10 @@ fun AddToGroupDialog(playlistId: Long, keys: List<String>, onDismiss: (() -> Uni
 
 @Composable
 private fun Row(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth().testTag("row_$label"), scale = 1.02f) {
+    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("row_$label"), container = androidx.compose.ui.graphics.Color.Transparent, scale = 1.01f) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
-            if (selected) Text("✓", style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.Bold))
+            if (selected) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(20.dp))
         }
     }
 }

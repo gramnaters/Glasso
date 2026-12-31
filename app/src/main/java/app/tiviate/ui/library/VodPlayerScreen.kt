@@ -1,5 +1,9 @@
 package app.tiviate.ui.library
 
+import androidx.compose.foundation.border
+
+import androidx.compose.foundation.horizontalScroll
+
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent as AndroidKeyEvent
@@ -291,19 +295,25 @@ fun VodPlayerScreen(item: VodPlay) {
         VideoSlot(settings.displayModeFor(VOD_DISPLAY), settings.zoomPercent, Modifier.fillMaxSize())
         sideLevel?.let { (zone, level) -> app.tiviate.ui.player.SideLevelIndicator(zone, level, Modifier.align(if (zone < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 48.dp).testTag("vod_side_level")) }
         when {
-            playback.issue != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t(playback.issue!!.title), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
+            playback.issue != null -> Column(
+                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).background(Tokens.Scrim, Tokens.Shape).border(1.dp, Tokens.GlassRimSoft, Tokens.Shape).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(t(playback.issue!!.title), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
                 ActionButton(t("Try again"), { engine.retryNow() }, tag = "vod_retry")
             }
             playback.isBuffering && !playback.isPaused -> Box(Modifier.align(Alignment.Center)) { Spinner(48.dp) }
         }
         if (controls && picker != "subtitle_sync") {
+            if (touch) {
+                ActionButton(t("Close"), { nav.back() }, Modifier.align(Alignment.TopStart).padding(16.dp), tag = "vod_close")
+            }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Tokens.Scrim).padding(horizontal = Tokens.SafeMargin, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     ActionButton(if (playback.isPaused) t("Play") else t("Pause"), { engine.togglePause(); touched() }, Modifier.focusRequester(pause), primary = true, tag = "vod_pause")
                     ActionButton(t("Audio"), { picker = "audio" }, tag = "vod_audio")
                     ActionButton(t("Subtitles"), { picker = "subtitles" }, tag = "vod_subtitles")
@@ -323,7 +333,6 @@ fun VodPlayerScreen(item: VodPlay) {
                             touched()
                         }, tag = "vod_intro_set")
                     }
-                    if (touch) ActionButton(t("Close"), { nav.back() }, tag = "vod_close")
                 }
                 SeekBar(engine, onUse = ::touched)
             }

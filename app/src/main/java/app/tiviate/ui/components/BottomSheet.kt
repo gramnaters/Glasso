@@ -42,6 +42,25 @@ import app.tiviate.ui.LocalFormFactor
 import app.tiviate.ui.glass.nuvioSheetGlass
 import app.tiviate.ui.usesPhoneLayout
 import app.tiviate.ui.theme.Tokens
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import app.tiviate.ui.glass.LocalNuvioAmbientBackdrop
+import app.tiviate.ui.glass.LocalNuvioBackdrop
+import app.tiviate.ui.t
+import app.tiviate.ui.theme.ThemeState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private tailrec fun android.content.Context.activity(): android.app.Activity? = when (this) {
@@ -71,14 +90,41 @@ fun sheetTopIn(ownTop: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp
  * a tap above it or dragging the handle down closes it; without, its owner decides (e.g. its own Back).
  */
 @Composable
-fun BottomSheet(onDismiss: (() -> Unit)?, tag: String, content: @Composable ColumnScope.() -> Unit) {
-    if (onDismiss != null) BackHandler(onBack = onDismiss)
+fun BottomSheet(
+    onDismiss: (() -> Unit)?,
+    tag: String,
+    horizontalPadding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    val animate = ThemeState.animations
+    val dismiss: (() -> Unit)? = onDismiss?.let { cb ->
+        {
+            if (!closing) {
+                if (!animate) {
+                    cb()
+                } else {
+                    closing = true
+                    shown = false
+                    scope.launch {
+                        delay(180)
+                        cb()
+                    }
+                }
+            }
+        }
+    }
+    if (dismiss != null) BackHandler(onBack = dismiss)
     LaunchedEffect(Unit) { shown = true }
     var drag by remember { mutableFloatStateOf(0f) }
     var ownTop by remember { mutableStateOf(0.dp) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val dismissThresholdPx = with(density) { 48.dp.toPx() }
+    val dismissVelocityPx = with(density) { 400.dp.toPx() }
     val top = sheetTopIn(ownTop)
+    val backdrop = LocalNuvioBackdrop.current ?: LocalNuvioAmbientBackdrop.current
     // GitHub #210 (trmdi): a sheet in its own window (Groups, Audio, Subtitles…) took the theme's fullscreen flag, meant for
     // TVs, and hid the phone's status bar, leaving a black strip: it shows the bars as the screen behind it does.
     val sheetView = androidx.compose.ui.platform.LocalView.current
@@ -93,39 +139,71 @@ fun BottomSheet(onDismiss: (() -> Unit)?, tag: String, content: @Composable Colu
         val view = androidx.compose.ui.platform.LocalView.current
         androidx.compose.runtime.SideEffect { (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0f) }
     }
+    val sheetShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
+    val closeLabel = t("Close")
     BoxWithConstraints(
         Modifier.fillMaxSize().testTag(tag)
             .onGloballyPositioned { c -> ownTop = with(density) { c.positionOnScreen().y.toDp() } }
-            .pointerInput(onDismiss) { detectTapGestures { onDismiss?.invoke() } },
+            .pointerInput(dismiss) { detectTapGestures { dismiss?.invoke() } },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(Modifier.fillMaxSize().padding(top = top).background(Tokens.ScrimSoft).testTag("${tag}_dim"))
         val maxSheet = if (top > 0.dp && top < maxHeight) maxHeight - top else maxHeight * 0.85f
-        AnimatedVisibility(shown, enter = slideInVertically { it } + fadeIn()) {
+        AnimatedVisibility(
+            shown,
+            enter = if (animate) slideInVertically { it } + fadeIn() else androidx.compose.animation.EnterTransition.None,
+            exit = if (animate) slideOutVertically { it } + fadeOut() else androidx.compose.animation.ExitTransition.None,
+        ) {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = maxSheet)
+                    .imePadding()
                     .offset { IntOffset(0, drag.roundToInt()) }
-                    .nuvioSheetGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .nuvioSheetGlass(sheetShape, backdrop = backdrop)
+                    .drawWithCache {
+                        val strokePx = 1.dp.toPx()
+                        val brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, Tokens.GlassRim, Color.Transparent),
+                        )
+                        onDrawWithContent {
+                            drawContent()
+                            drawLine(brush, Offset(24.dp.toPx(), strokePx / 2f), Offset((size.width - 24.dp.toPx()).coerceAtLeast(24.dp.toPx()), strokePx / 2f), strokePx)
+                        }
+                    }
                     .pointerInput(Unit) { detectTapGestures { } } // a tap on the sheet itself doesn't close it
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = horizontalPadding)
                     // Sheets drawn over every screen (the update prompt, the PIN pad) sit outside the screens' own room for
                     // the system bars: their buttons stayed under a phone's three Android buttons (Reddit, gilvicentefc).
                     .navigationBarsPadding()
                     .padding(bottom = 16.dp),
             ) {
-                // The handle: drag down to close.
+                // The handle: 48 dp hit target; drag down to close.
                 Box(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("${tag}_handle")
-                        .pointerInput(onDismiss) {
+                    Modifier.fillMaxWidth().height(48.dp).testTag("${tag}_handle")
+                        .then(
+                            if (dismiss != null) {
+                                Modifier.semantics { onClick(label = closeLabel) { dismiss(); true } }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .pointerInput(dismiss, dismissThresholdPx, dismissVelocityPx) {
+                            val tracker = VelocityTracker()
                             detectVerticalDragGestures(
-                                onDragEnd = { if (drag > 120f && onDismiss != null) onDismiss() else drag = 0f },
+                                onDragStart = { tracker.resetTracking() },
+                                onDragEnd = {
+                                    val vy = tracker.calculateVelocity().y
+                                    if (dismiss != null && (drag > dismissThresholdPx || vy > dismissVelocityPx)) dismiss() else drag = 0f
+                                },
                                 onDragCancel = { drag = 0f },
-                            ) { change, dy -> change.consume(); drag = (drag + dy).coerceAtLeast(0f) }
+                            ) { change, dy ->
+                                change.consume()
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                drag = (drag + dy).coerceAtLeast(0f)
+                            }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.padding(vertical = 8.dp).size(width = 40.dp, height = 4.dp).background(Tokens.Outline, CircleShape))
+                    Box(Modifier.size(width = 40.dp, height = 4.dp).background(Tokens.GlassRim, CircleShape))
                 }
                 content()
             }

@@ -42,23 +42,36 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.tiviate.data.Category
@@ -69,9 +82,10 @@ import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.guide.GroupEntry
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
-import app.tiviate.ui.glass.nuvioCardGlass
-import app.tiviate.ui.glass.nuvioGlassSurface
+import app.tiviate.ui.theme.ThemeState
 import app.tiviate.ui.theme.Tokens
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 enum class PhoneTab { LIVE, GUIDE, LIBRARY, SERIES, SEARCH, SETTINGS }
 
@@ -104,6 +118,14 @@ object NavBarPrefs {
     var compact by mutableStateOf(false)
 }
 
+private data class NavBarSettings(
+    val guideOn: Boolean,
+    val pid: Long?,
+    val aiOn: Boolean,
+    val navBarMode: String,
+    val navGlassGlow: Boolean,
+)
+
 private data class NavBarEntry(
     val icon: ImageVector,
     val label: String,
@@ -124,68 +146,101 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val glow = NavBarPrefs.glassGlow
     val isClassic = mode == NavBarMode.CLASSIC
     val graph = app.tiviate.ui.LocalGraph.current
-    val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
-    val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
-    val library by remember(pid) { graph.library.shownCount(pid) }.collectAsState(initial = 0)
-    val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
-    val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
-    val kids by graph.profiles.kidsOn.collectAsState(initial = false)
-    val persistedNav by graph.settings.screenSettings
-        .map { it.navBarMode to it.navGlassGlow }
-        .collectAsState(initial = graph.settings.latest.navBarMode to graph.settings.latest.navGlassGlow)
-    LaunchedEffect(persistedNav.first, persistedNav.second) {
-        NavBarPrefs.mode = runCatching { NavBarMode.valueOf(persistedNav.first) }.getOrDefault(NavBarMode.ADAPTIVE)
-        NavBarPrefs.glassGlow = persistedNav.second
+    val barSettings by remember(graph) {
+        graph.settings.screenSettings.map {
+            NavBarSettings(
+                guideOn = it.guideScreen,
+                pid = it.activePlaylistId,
+                aiOn = it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown,
+                navBarMode = it.navBarMode,
+                navGlassGlow = it.navGlassGlow,
+            )
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = graph.settings.latest.let {
+            NavBarSettings(
+                guideOn = it.guideScreen,
+                pid = it.activePlaylistId,
+                aiOn = it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown,
+                navBarMode = it.navBarMode,
+                navGlassGlow = it.navGlassGlow,
+            )
+        },
+    )
+    val library by remember(graph, barSettings.pid) { graph.library.shownCount(barSettings.pid) }.collectAsStateWithLifecycle(initialValue = 0)
+    val series by remember(graph, barSettings.pid) { graph.library.shownSeriesCount(barSettings.pid) }.collectAsStateWithLifecycle(initialValue = 0)
+    val kids by remember(graph) { graph.profiles.kidsOn }.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(barSettings.navBarMode, barSettings.navGlassGlow) {
+        NavBarPrefs.mode = runCatching { NavBarMode.valueOf(barSettings.navBarMode) }.getOrDefault(NavBarMode.ADAPTIVE)
+        NavBarPrefs.glassGlow = barSettings.navGlassGlow
     }
 
-    val items = buildList {
-        add(NavBarEntry(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
-            PhoneHomeView.current = PhoneView.CHANNELS
-            if (!onHome) nav.replaceAll(Screen.Player)
-        })
-        if (guideOn || selected == PhoneTab.GUIDE) {
-            add(NavBarEntry(Icons.Rounded.CalendarMonth, t("TV guide"), selected == PhoneTab.GUIDE, "tab_guide") {
-                PhoneHomeView.current = PhoneView.GUIDE
+    val liveLabel = t("Live")
+    val guideLabel = t("TV guide")
+    val moviesLabel = t("Movies")
+    val seriesLabel = t("Series")
+    val askLabel = t("Ask Tiviate")
+    val searchLabel = t("Search")
+    val settingsLabel = t("Settings")
+    val items = remember(selected, onHome, nav, barSettings.guideOn, library, series, barSettings.aiOn, kids, liveLabel, guideLabel, moviesLabel, seriesLabel, askLabel, searchLabel, settingsLabel) {
+        buildList {
+            add(NavBarEntry(Icons.Rounded.LiveTv, liveLabel, selected == PhoneTab.LIVE, "tab_live") {
+                PhoneHomeView.current = PhoneView.CHANNELS
                 if (!onHome) nav.replaceAll(Screen.Player)
             })
-        }
-        if (library > 0 || selected == PhoneTab.LIBRARY) {
-            add(NavBarEntry(Icons.Rounded.Movie, t("Movies"), selected == PhoneTab.LIBRARY, "tab_library") {
-                app.tiviate.ui.library.LibraryTab.series = false
-                if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+            if (barSettings.guideOn || selected == PhoneTab.GUIDE) {
+                add(NavBarEntry(Icons.Rounded.CalendarMonth, guideLabel, selected == PhoneTab.GUIDE, "tab_guide") {
+                    PhoneHomeView.current = PhoneView.GUIDE
+                    if (!onHome) nav.replaceAll(Screen.Player)
+                })
+            }
+            if (library > 0 || selected == PhoneTab.LIBRARY) {
+                add(NavBarEntry(Icons.Rounded.Movie, moviesLabel, selected == PhoneTab.LIBRARY, "tab_library") {
+                    app.tiviate.ui.library.LibraryTab.series = false
+                    if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+                })
+            }
+            if (series > 0 || selected == PhoneTab.SERIES) {
+                add(NavBarEntry(Icons.Rounded.Tv, seriesLabel, selected == PhoneTab.SERIES, "tab_series") {
+                    app.tiviate.ui.library.LibraryTab.series = true
+                    if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
+                })
+            }
+            if (barSettings.aiOn && !kids) {
+                add(NavBarEntry(Icons.Rounded.AutoAwesome, askLabel, false, "tab_ask") { nav.push(Screen.Assistant) })
+            }
+            add(NavBarEntry(Icons.Rounded.Search, searchLabel, selected == PhoneTab.SEARCH, "tab_search") {
+                if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
+            })
+            add(NavBarEntry(Icons.Rounded.Settings, settingsLabel, selected == PhoneTab.SETTINGS, "tab_settings") {
+                if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
             })
         }
-        if (series > 0 || selected == PhoneTab.SERIES) {
-            add(NavBarEntry(Icons.Rounded.Tv, t("Series"), selected == PhoneTab.SERIES, "tab_series") {
-                app.tiviate.ui.library.LibraryTab.series = true
-                if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
-            })
-        }
-        if (aiOn && !kids) {
-            add(NavBarEntry(Icons.Rounded.AutoAwesome, t("Ask Tiviate"), false, "tab_ask") { nav.push(Screen.Assistant) })
-        }
-        add(NavBarEntry(Icons.Rounded.Search, t("Search"), selected == PhoneTab.SEARCH, "tab_search") {
-            if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
-        })
-        add(NavBarEntry(Icons.Rounded.Settings, t("Settings"), selected == PhoneTab.SETTINGS, "tab_settings") {
-            if (selected != PhoneTab.SETTINGS) { nav.replaceAll(Screen.Player); nav.push(Screen.Settings) }
-        })
     }
 
     val isCompact = mode == NavBarMode.COMPACT ||
         (mode == NavBarMode.ADAPTIVE && NavBarPrefs.compact)
 
-    val barSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(
-        dampingRatio = 0.78f,
-        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-    )
-    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 14.dp else 18.dp, barSpring, label = "navHPad")
-    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 60.dp else 68.dp, barSpring, label = "navHeight")
+    val barSpring = remember {
+        spring<Dp>(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+    }
+    val bubbleSpring = remember {
+        spring<Dp>(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+    }
+    val animEnabled = ThemeState.animations
+    val hPad by animateDpAsState(if (isCompact) 14.dp else 18.dp, if (animEnabled) barSpring else snap(), label = "navHPad")
+    val barHeight by animateDpAsState(if (isCompact) 60.dp else 68.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
-        Column(Modifier.fillMaxWidth().background(Color(0xFF0A0A0C)).testTag("phone_bottom_bar")) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.10f)))
+        Column(Modifier.fillMaxWidth().background(Tokens.Surface).testTag("phone_bottom_bar")) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Outline))
             Row(
                 Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
@@ -197,7 +252,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             }
         }
     } else {
-        val hazeState = LocalHazeState.current
         Box(
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
@@ -214,23 +268,22 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .coerceAtLeast(if (isCompact) 38.dp else 48.dp)
                     .coerceAtMost(if (isCompact) 52.dp else 66.dp)
                     .coerceAtMost(itemWidth)
-                val bubbleHeight = if (isCompact) 44.dp else 48.dp
-                val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
-                val bubbleX by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.82f,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                    ),
-                    label = "navActiveBubbleX",
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .offset(x = bubbleX)
-                        .size(width = bubbleWidth, height = bubbleHeight)
-                        .background(Color.White.copy(alpha = 0.17f), RoundedCornerShape(20.dp)),
-                )
+                val bubbleHeight = (barHeight - 8.dp).coerceAtMost(if (isCompact) 48.dp else 56.dp)
+                val activeIndex = items.indexOfFirst { it.selected }
+                if (activeIndex >= 0) {
+                    val bubbleX by animateDpAsState(
+                        targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
+                        animationSpec = if (animEnabled) bubbleSpring else snap(),
+                        label = "navActiveBubbleX",
+                    )
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = bubbleX)
+                            .size(width = bubbleWidth, height = bubbleHeight)
+                            .background(Color.White.copy(alpha = 0.17f), CircleShape),
+                    )
+                }
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->
                         BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = false, isClassic = false, onClick = entry.onClick)
@@ -244,10 +297,17 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
 // Nuvio Mobile pill item with 22.dp TVphile icons; Classic mode keeps active tab completely flat (no pill/hover).
 @Composable
 private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean, tag: String, showLabel: Boolean = true, isClassic: Boolean = false, onClick: () -> Unit) {
-    val tint = if (selected) Color.White else Color.White.copy(alpha = if (isClassic) 0.58f else 0.68f)
+    val tint = if (selected) Tokens.Text else Tokens.TextSecondary
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.weight(1f).fillMaxHeight().testTag(tag),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .semantics {
+                role = Role.Tab
+                semanticsSelected = selected
+            }
+            .testTag(tag),
         container = Color.Transparent,
         shape = CircleShape,
         scale = 1f,
@@ -259,7 +319,7 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(if (showLabel) 40.dp else 48.dp),
+                modifier = Modifier.size(if (showLabel) 34.dp else 48.dp),
             ) {
                 Icon(
                     icon,
@@ -276,7 +336,7 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
                     style = TextStyle(
                         color = tint,
                         fontSize = Tokens.CaptionSize,
-                        lineHeight = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = 16.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                 )
@@ -298,11 +358,13 @@ fun GroupChips(
     /** The playlists are switched above (the Live screen's [PlaylistSwitcher]): no playlist chips in this row. */
     playlistsElsewhere: Boolean = false,
 ) {
-    val entries = if (onPlaylists != null || playlistsElsewhere) all.filter { it !is GroupEntry.SwitchPlaylist } else all
+    val entries = remember(all, onPlaylists, playlistsElsewhere) {
+        if (onPlaylists != null || playlistsElsewhere) all.filter { it !is GroupEntry.SwitchPlaylist } else all
+    }
     val sheet = remember(all, sections, playlists, activeId) { if (sections) app.tiviate.ui.guide.groupTree(all, playlists, activeId) else all }
     val counts = app.tiviate.ui.player.groupCountsShown()
     val state = rememberLazyListState()
-    val selectedIndex = entries.indexOfFirst { it is GroupEntry.Pick && it.category == selected }
+    val selectedIndex = remember(entries, selected) { entries.indexOfFirst { it is GroupEntry.Pick && it.category == selected } }
     // Report #156: Compose can throw "entered drag with non-zero pending scroll" here; the row just stays where it is.
     LaunchedEffect(selectedIndex) { if (selectedIndex > 0) runCatching { state.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0)) } }
     var listOpen by remember { mutableStateOf(false) }
@@ -314,21 +376,27 @@ fun GroupChips(
         onManage = activeId?.let { id -> { listOpen = false; nav.push(Screen.ManageGroups(id)) } },
     ) { listOpen = false }
     Row(
-        Modifier.fillMaxWidth().background(Color.Transparent).padding(top = 2.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().background(Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // Pinned before the groups: scrolling them to the open group never hides it.
         if (onPlaylists != null) {
             val name = playlistName ?: t("Playlists")
-            UnderlineTab((if (name.length > 14) name.take(13) + "…" else name) + " ▾", false, Modifier.padding(start = 10.dp).testTag("phone_playlist_chip"), onPlaylists)
+            UnderlineTab(
+                name,
+                false,
+                Modifier.padding(start = 10.dp).widthIn(max = 150.dp).testTag("phone_playlist_chip"),
+                trailing = " ▾",
+                onClick = onPlaylists,
+            )
         }
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
         FocusSurface(
             onClick = { listOpen = true },
             modifier = Modifier
-                .padding(start = if (onPlaylists == null) 8.dp else 0.dp)
-                .size(34.dp)
+                .padding(start = if (onPlaylists == null) 4.dp else 0.dp)
+                .size(48.dp)
                 .testTag("phone_groups_list"),
             container = Color.Transparent,
             focusedContainer = Color.White.copy(alpha = 0.14f),
@@ -336,17 +404,21 @@ fun GroupChips(
             scale = 1f,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Tokens.Text.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
             }
         }
         LazyRow(
             state = state,
             modifier = Modifier.weight(1f).testTag("phone_group_chips"),
-            contentPadding = PaddingValues(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            itemsIndexed(entries) { i, e ->
+            itemsIndexed(
+                entries,
+                key = { _, e -> groupEntryKey(e) },
+                contentType = { _, e -> groupEntryContentType(e) },
+            ) { i, e ->
                 val isSelected = i == selectedIndex
                 val label = when (e) {
                     is GroupEntry.Pick -> e.label + (e.count?.takeIf { counts }?.let { " $it" } ?: "")
@@ -359,29 +431,49 @@ fun GroupChips(
     }
 }
 
+private fun groupEntryKey(e: GroupEntry): String = when (e) {
+    is GroupEntry.Pick -> "pick:${e.category}"
+    is GroupEntry.SwitchPlaylist -> "pl:${e.playlist.id}"
+    is GroupEntry.Header -> "hdr:${e.playlist?.id ?: -1L}"
+}
+
+private fun groupEntryContentType(e: GroupEntry): String = when (e) {
+    is GroupEntry.Pick -> "pick"
+    is GroupEntry.SwitchPlaylist -> "playlist"
+    is GroupEntry.Header -> "header"
+}
+
 /**
  * The Live screen's playlist, between the video and Channels · This channel · TV guide (owner, 15 Dec: it hid among
  * the groups, and only on Channels): its name; a tap lists the playlists.
  */
 @Composable
 fun PlaylistSwitcher(name: String, onClick: () -> Unit) {
-    // Compact 34dp switcher with subtle border matching Concept A's hairline tabs.
+    // Visual 34dp switcher with subtle border matching Concept A's hairline tabs inside a 48dp hit target.
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
-            .height(34.dp)
-            .widthIn(max = 150.dp)
-            .border(0.75.dp, Color.White.copy(alpha = 0.10f), Tokens.PillShape)
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp, max = 160.dp)
             .testTag("phone_playlist_chip"),
-        container = Color.White.copy(alpha = 0.05f),
+        container = Color.Transparent,
         focusedContainer = Color.White.copy(alpha = 0.16f),
         shape = Tokens.PillShape,
         scale = 1f,
     ) {
-        Row(Modifier.align(Alignment.Center).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium))
-            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(16.dp))
+        Row(
+            Modifier
+                .align(Alignment.Center)
+                .height(34.dp)
+                .background(Color.White.copy(alpha = 0.05f), Tokens.PillShape)
+                .border(0.75.dp, Tokens.Outline, Tokens.PillShape)
+                .padding(start = 10.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(16.dp))
+            Text(name, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium))
+            Icon(Icons.Rounded.ExpandMore, contentDescription = t("Playlists"), tint = Tokens.TextSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -398,30 +490,41 @@ fun PlaylistPicker(playlists: List<PlaylistEntity>, activeId: Long?, onPick: (Pl
 
 /** Minimalist hairline underline tab (Concept A): borderless text with a 2dp active bottom indicator. */
 @Composable
-private fun UnderlineTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun UnderlineTab(label: String, selected: Boolean, modifier: Modifier = Modifier, trailing: String? = null, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics {
+                role = Role.Tab
+                semanticsSelected = selected
+            },
         container = Color.Transparent,
         focusedContainer = Color.White.copy(alpha = 0.08f),
         shape = RoundedCornerShape(6.dp),
         scale = 1f,
     ) {
         Column(
-            Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 2.dp, vertical = 6.dp),
+            Modifier
+                .align(Alignment.Center)
+                .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                .padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
-                    fontSize = Tokens.CaptionSize,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                ),
+            val textStyle = TextStyle(
+                color = if (selected) Tokens.Text else Tokens.TextSecondary,
+                fontSize = Tokens.CaptionSize,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
+            if (trailing != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle)
+                    Text(trailing, maxLines = 1, softWrap = false, style = textStyle)
+                }
+            } else {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle)
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -429,32 +532,6 @@ private fun UnderlineTab(label: String, selected: Boolean, modifier: Modifier = 
                     .background(if (selected) Tokens.Cyan else Color.Transparent, Tokens.PillShape),
             )
         }
-    }
-}
-
-/** A frosted glass chip; kept compact (32dp) with single border for any remaining callers. */
-@Composable
-private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FocusSurface(
-        onClick = onClick,
-        modifier = modifier
-            .height(32.dp)
-            .nuvioCardGlass(
-                shape = Tokens.PillShape,
-                tint = if (selected) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.06f),
-                fallback = if (selected) Color(0xFFF2F2F7) else Color(0xFF1C1C1E).copy(alpha = 0.72f),
-                blurRadius = 12.dp,
-            ),
-        container = Color.Transparent,
-        focusedContainer = if (selected) Color.White.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.20f),
-        shape = Tokens.PillShape,
-        scale = 1f,
-    ) {
-        Text(
-            label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
-            style = TextStyle(color = if (selected) Color.Black else Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
-        )
     }
 }
 
@@ -472,8 +549,8 @@ fun ViewChips(
     onSearch: (() -> Unit)? = null,
 ) {
     // Primary controls stay in a proportional row so they never clip. Overflow channel actions move to a sheet.
-    val inlineActions = if (leading == null) actions.take(2) else emptyList()
-    val overflowActions = if (leading == null) actions.drop(2) else actions
+    val inlineActions = remember(actions, leading) { if (leading == null) actions.take(2) else emptyList() }
+    val overflowActions = remember(actions, leading) { if (leading == null) actions.drop(2) else actions }
     var showMore by remember { mutableStateOf(false) }
     if (showMore) {
         androidx.compose.ui.window.Dialog(
@@ -481,7 +558,7 @@ fun ViewChips(
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             app.tiviate.ui.components.BottomSheet({ showMore = false }, "phone_more_actions_sheet") {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Channel controls"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
                     actions.forEach { a ->
                         app.tiviate.ui.components.ActionButton(
@@ -497,14 +574,14 @@ fun ViewChips(
     }
     Column(Modifier.fillMaxWidth().background(Color.Transparent)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
             Row(
-                Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // A second tap goes back to the channels.
@@ -515,21 +592,29 @@ fun ViewChips(
                     FocusSurface(
                         onClick = a.onClick,
                         modifier = Modifier
-                            .height(32.dp)
-                            .border(1.dp, Tokens.Cyan.copy(alpha = 0.48f), Tokens.PillShape)
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag(a.tag),
-                        container = Tokens.Cyan.copy(alpha = 0.08f),
+                        container = Color.Transparent,
                         focusedContainer = Tokens.Cyan.copy(alpha = 0.22f),
                         shape = Tokens.PillShape,
                         scale = 1f,
                     ) {
-                        Text(
-                            a.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
-                            style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium),
-                        )
+                        Box(
+                            Modifier
+                                .align(Alignment.Center)
+                                .height(32.dp)
+                                .background(Tokens.Cyan.copy(alpha = 0.08f), Tokens.PillShape)
+                                .border(1.dp, Tokens.Cyan.copy(alpha = 0.48f), Tokens.PillShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                a.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium),
+                            )
+                        }
                     }
                 }
             }
@@ -539,32 +624,38 @@ fun ViewChips(
             // Owner, 15 Dec: finding a channel right here, the video still playing above.
             if (onSearch != null) RoundIcon(Icons.Rounded.Search, t("Search"), "phone_channel_search", onSearch)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Outline))
     }
 }
 
-/** A compact 34 dp round icon button matching Concept A's hairline tabs. */
+/** A compact 34 dp round icon button matching Concept A's hairline tabs inside a 48 dp hit target. */
 @Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, onClick: () -> Unit) {
+private fun RoundIcon(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
-            .size(34.dp)
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+            .size(48.dp)
             .testTag(tag),
         container = Color.Transparent,
         focusedContainer = Color.White.copy(alpha = 0.16f),
         shape = CircleShape,
         scale = 1f,
-    ) { Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(19.dp)) }
+    ) {
+        Box(
+            Modifier.align(Alignment.Center).size(34.dp).border(0.5.dp, Tokens.Outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.size(19.dp))
+        }
+    }
 }
 
 /** The Live screen's channel search, in place of Channels · This channel · TV guide: the field, and ✕ to close it. */
 @Composable
 fun ChannelSearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val field = remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { app.tiviate.ui.player.focusSoon(field) }
-    Row(Modifier.fillMaxWidth().background(Tokens.Background).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    LaunchedEffect(Unit) { app.tiviate.ui.player.focusSoon(field) }
+    Row(Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             app.tiviate.ui.components.TvTextField(
                 "", query, onQuery, Modifier.fillMaxWidth().focusRequester(field), tag = "phone_channel_search_field", hint = t("Channel name"),
@@ -583,7 +674,7 @@ private fun GroupsSheet(
 ) {
     var query by remember { mutableStateOf("") }
     // Playlists as sections: a tap on the open one closes it, and opens it again.
-    val tree = entries.any { it is GroupEntry.Header }
+    val tree = remember(entries) { entries.any { it is GroupEntry.Header } }
     var open by remember { mutableStateOf(true) }
     fun label(e: GroupEntry) = when (e) {
         is GroupEntry.Pick -> e.label
@@ -595,6 +686,11 @@ private fun GroupsSheet(
         if (query.isBlank()) (if (open) entries else app.tiviate.ui.guide.closeSection(entries))
         else entries.filter { it !is GroupEntry.Header && label(it).contains(query.trim(), ignoreCase = true) }
     }
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        val idx = shown.indexOfFirst { it is GroupEntry.Pick && it.category == selected }
+        if (idx > 0) runCatching { listState.scrollToItem((idx - 2).coerceAtLeast(0)) }
+    }
     // Its own window over the whole screen: drawn in the list below the video, it covered only half the screen.
     androidx.compose.ui.window.Dialog(onDismiss, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     app.tiviate.ui.components.BottomSheet(onDismiss, "phone_groups_dialog") {
@@ -602,8 +698,14 @@ private fun GroupsSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Groups"), modifier = Modifier.weight(1f), style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
                 onManage?.let { manage ->
-                    FocusSurface(onClick = manage, container = Color.Transparent, shape = Tokens.SmallShape, scale = 1f, modifier = Modifier.testTag("phone_groups_manage")) {
-                        Text(t("Manage groups"), modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                    FocusSurface(
+                        onClick = manage,
+                        container = Color.Transparent,
+                        shape = Tokens.SmallShape,
+                        scale = 1f,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("phone_groups_manage"),
+                    ) {
+                        Text(t("Manage groups"), modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 8.dp), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
                     }
                 }
             }
@@ -612,13 +714,16 @@ private fun GroupsSheet(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Text, imeAction = androidx.compose.ui.text.input.ImeAction.Search, clearable = true,
             )
             if (shown.isEmpty()) Text(tf("Nothing found for “%s”", query.trim()), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(shown.size) { i ->
-                    val e = shown[i]
+            androidx.compose.foundation.lazy.LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                itemsIndexed(
+                    shown,
+                    key = { _, e -> groupEntryKey(e) },
+                    contentType = { _, e -> groupEntryContentType(e) },
+                ) { _, e ->
                     if (e is GroupEntry.Header && e.playlist == null) {
                         Text(label(e), modifier = Modifier.padding(start = 16.dp, top = 6.dp).testTag("phone_groups_header_all"),
                             style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
-                        return@items
+                        return@itemsIndexed
                     }
                     val isSelected = e is GroupEntry.Pick && e.category == selected
                     val count = (e as? GroupEntry.Pick)?.count?.takeIf { counts }
@@ -632,15 +737,21 @@ private fun GroupsSheet(
                             }
                         },
                         // A section's groups sit a little in from its title.
-                        modifier = Modifier.padding(start = if (tree && query.isBlank() && e is GroupEntry.Pick) 16.dp else 0.dp).fillMaxWidth()
+                        modifier = Modifier
+                            .padding(start = if (tree && query.isBlank() && e is GroupEntry.Pick) 16.dp else 0.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { if (isSelected) semanticsSelected = true }
                             .testTag(if (e is GroupEntry.Header) "phone_groups_header_${e.playlist?.id}" else "choice_${label(e)}"),
+                        container = Color.Transparent,
+                        focusedContainer = Color.White.copy(alpha = 0.14f),
                         scale = 1f,
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(label(e), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 style = TextStyle(color = if (isSelected) Tokens.Cyan else Tokens.Text, fontSize = Tokens.BodySize, fontWeight = if (isSelected || section) FontWeight.SemiBold else FontWeight.Normal))
                             count?.let { Text("$it", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
-                            if (isSelected) Text("  ✓", style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.Bold))
+                            if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
                             // ^ open, v closed (the others open by switching to them).
                             if (section) Icon(
                                 if (e is GroupEntry.Header && open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,

@@ -1,7 +1,7 @@
 package app.tiviate.ui.profiles
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun ProfilePicker(onDone: () -> Unit) {
     val graph = LocalGraph.current
-    val profiles by graph.profiles.observe().collectAsState(initial = emptyList())
-    val settings by graph.settings.settings.collectAsState(initial = AppSettings())
+    val profiles by graph.profiles.observe().collectAsStateWithLifecycle(initialValue = emptyList())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     var leaving by remember { mutableStateOf<ProfileEntity?>(null) }
     val active = profiles.firstOrNull { it.id == settings.activeProfileId }
     // On TV the choice dialog leaves Back to its owner: without this, Back went to the guide behind and the picker stayed
@@ -46,7 +46,8 @@ fun ProfilePicker(onDone: () -> Unit) {
         t("Who's watching?"),
         profiles.map { p ->
             val locked = settings.pinHash != null && p.id.toString() in settings.lockedProfiles
-            Choice(if (p.kids) p.name + " · " + t("Kids") else if (locked) p.name + " · " + t("PIN") else p.name, p.id == active?.id) {
+            val badges = listOfNotNull(if (p.kids) t("Kids") else null, if (locked) t("PIN") else null).joinToString(" · ").ifEmpty { null }
+            Choice(p.name, p.id == active?.id, detail = badges) {
                 when {
                     p.id == active?.id -> onDone()
                     app.tiviate.data.Profiles.needsPin(settings, active, p) -> leaving = p
@@ -54,6 +55,7 @@ fun ProfilePicker(onDone: () -> Unit) {
                 }
             }
         },
+        empty = t("No profiles yet"),
         tag = "profile_picker", onDismiss = onDone,
     )
 }

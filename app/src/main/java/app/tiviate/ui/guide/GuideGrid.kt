@@ -336,16 +336,19 @@ internal fun timeLeft(minutes: Int): String = when {
 /** The playing channel: three green bars bouncing like a sound meter; read only while drawing, so the row isn't recomposed. */
 @Composable
 internal fun PlayingBars(tag: String = "guide_playing") {
-    val bounce = rememberInfiniteTransition(label = "playing")
-    val bars = listOf(Triple(0.3f, 1f, 520), Triple(1f, 0.35f, 410), Triple(0.45f, 0.9f, 630)).map { (from, to, ms) ->
-        bounce.animateFloat(from, to, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar")
-    }
+    val animate = app.tiviate.ui.theme.ThemeState.animations
+    val bars = if (animate) {
+        val bounce = rememberInfiniteTransition(label = "playing")
+        listOf(Triple(0.3f, 1f, 520), Triple(1f, 0.35f, 410), Triple(0.45f, 0.9f, 630)).map { (from, to, ms) ->
+            bounce.animateFloat(from, to, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar").value
+        }
+    } else listOf(0.55f, 0.9f, 0.45f)
     val color = Tokens.Live
     val playing = t("Playing")
     Canvas(Modifier.size(16.dp).testTag(tag).semantics { contentDescription = playing }) {
         val w = size.width / 5
-        bars.forEachIndexed { i, bar ->
-            val h = size.height * bar.value
+        bars.forEachIndexed { i, v ->
+            val h = size.height * v
             drawRoundRect(color, topLeft = androidx.compose.ui.geometry.Offset(i * 2 * w, size.height - h), size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2))
         }
     }
@@ -481,7 +484,7 @@ private fun ProgrammeBlock(
     val bg = when {
         focused -> FOCUSED.compositeOver(Tokens.Background)
         empty -> if (glass) Color.Transparent else Tokens.Background // a gap in the guide: a quiet dashed outline
-        live && highlight == GuideHighlight.ON_AIR -> if (glass) Color.White.copy(alpha = 0.15f) else Color(0xFF0F1A2E)
+        live && highlight == GuideHighlight.ON_AIR -> if (glass) Color.White.copy(alpha = 0.15f) else Tokens.Selected
         glass -> Color.White.copy(alpha = 0.085f)
         else -> Tokens.Surface
     }

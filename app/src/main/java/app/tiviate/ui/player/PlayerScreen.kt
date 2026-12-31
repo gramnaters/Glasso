@@ -1,5 +1,9 @@
 package app.tiviate.ui.player
 
+import kotlinx.coroutines.flow.map
+
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.app.Activity
 import android.os.Build
 import android.view.KeyEvent as AndroidKeyEvent
@@ -208,7 +212,7 @@ fun PlayerScreen() {
     val game by produceState<ThisGame?>(null, current?.stableKey, overlay == Overlay.Options) {
         if (overlay == Overlay.Options) value = current?.let { c -> runCatching { thisGame(graph, c) }.getOrNull() }
     }
-    val hasRecordings by remember { graph.db.recordings().observeAll() }.collectAsStateWithLifecycle(emptyList())
+    val hasRecordings by remember { graph.db.recordings().observeAll().map { it.isNotEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     val kidsOn by graph.profiles.kidsOn.collectAsStateWithLifecycle(false)
 
     // Report 478: Android 7 boxes (and builds without libmpv for the device) get no Player card that would do nothing.
@@ -226,7 +230,7 @@ fun PlayerScreen() {
             // Discussion #15 (MagedShahen-0o0): with the guide turned off, Movies & Series was hard to reach on a TV.
             if (libraryCount > 0 && !kidsOn) OptionItem("option_library", t("Movies & Series"), null) { vm.close(); nav.push(Screen.Library) } else null,
             // Reddit (polfrey1, Realistic-Balance310): recordings were only in the guide's side menu, and people didn't find them.
-            if (hasRecordings.isNotEmpty() && !kidsOn) OptionItem("option_recordings", t("Recordings"), null) { vm.close(); nav.push(Screen.Recordings) } else null,
+            if (hasRecordings && !kidsOn) OptionItem("option_recordings", t("Recordings"), null) { vm.close(); nav.push(Screen.Recordings) } else null,
             // Phones: a tap opens this menu straight away (GitHub #48), so leaving fullscreen is one of its first cards.
             if (phoneFullscreen) OptionItem("option_exit_fullscreen", t("Exit fullscreen"), null) { vm.close(); leaveFullscreen() } else null,
             // TVs: the same way out, also for touch screens in the TV layout that have no Back key (discussion #43).

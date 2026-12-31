@@ -28,9 +28,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tiviate.ui.t
+import app.tiviate.ui.theme.ThemeState
 import app.tiviate.ui.theme.Tokens
 
 /**
@@ -38,18 +43,31 @@ import app.tiviate.ui.theme.Tokens
  * soft light sweeping across it. The sweep is read while drawing, so the screen isn't recomposed on every frame.
  */
 @Composable
-fun SkeletonBlock(modifier: Modifier, shape: Shape = Tokens.PillShape) {
-    val sweep = rememberInfiniteTransition(label = "skeleton").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "sweep",
-    )
+fun SkeletonBlock(modifier: Modifier, shape: Shape = Tokens.PillShape, sweep: State<Float>? = null) {
+    val animate = ThemeState.animations
     val base = Tokens.Raised
     val light = Tokens.Outline
+    val activeSweep = if (!animate) {
+        null
+    } else {
+        sweep ?: rememberInfiniteTransition(label = "skeleton").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "sweep",
+        )
+    }
     Box(
-        modifier.clip(shape).drawBehind {
-            drawRect(base)
+        modifier.clip(shape).drawWithCache {
             val band = size.width.coerceAtLeast(120f) * 0.7f
-            val x = -band + (size.width + 2 * band) * sweep.value
-            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, light, Color.Transparent), startX = x, endX = x + band))
+            val brush = Brush.horizontalGradient(listOf(Color.Transparent, light, Color.Transparent), startX = 0f, endX = band)
+            val travel = size.width + 2 * band
+            onDrawBehind {
+                drawRect(base)
+                if (activeSweep != null) {
+                    val x = -band + travel * activeSweep.value
+                    translate(left = x) {
+                        drawRect(brush = brush, size = androidx.compose.ui.geometry.Size(band, size.height))
+                    }
+                }
+            }
         },
     )
 }
@@ -58,20 +76,29 @@ fun SkeletonBlock(modifier: Modifier, shape: Shape = Tokens.PillShape) {
 @Composable
 fun SkeletonCardRow(count: Int = 3, width: Dp = 290.dp, height: Dp = 132.dp) {
     val loading = t("Loading…")
+    val animate = ThemeState.animations
+    val sharedSweep = if (animate) {
+        rememberInfiniteTransition(label = "skeleton_row").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "sweep",
+        )
+    } else {
+        null
+    }
+    val cardShape = remember { RoundedCornerShape(22.dp) }
     Row(Modifier.testTag("skeleton_cards").semantics { contentDescription = loading }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(count) {
             Column(
-                Modifier.width(width).height(height).background(Tokens.Surface, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 15.dp),
+                Modifier.width(width).height(height).background(Tokens.Surface, cardShape).padding(horizontal = 15.dp, vertical = 15.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SkeletonBlock(Modifier.width(width * 0.35f).height(11.dp))
+                SkeletonBlock(Modifier.width(width * 0.35f).height(11.dp), sweep = sharedSweep)
                 repeat(2) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SkeletonBlock(Modifier.size(26.dp), CircleShape)
-                        SkeletonBlock(Modifier.width(width * 0.55f).height(13.dp))
+                        SkeletonBlock(Modifier.size(26.dp), CircleShape, sweep = sharedSweep)
+                        SkeletonBlock(Modifier.width(width * 0.55f).height(13.dp), sweep = sharedSweep)
                     }
                 }
-                SkeletonBlock(Modifier.width(width * 0.5f).height(10.dp))
+                SkeletonBlock(Modifier.width(width * 0.5f).height(10.dp), sweep = sharedSweep)
             }
         }
     }

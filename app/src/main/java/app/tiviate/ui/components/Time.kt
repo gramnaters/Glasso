@@ -66,8 +66,10 @@ fun Clock(style: TextStyle, modifier: Modifier = Modifier) {
         app.tiviate.data.ClockSize.MEDIUM -> 1f
         app.tiviate.data.ClockSize.LARGE -> 1.3f
     }
+    val locale = java.util.Locale.getDefault()
+    val dateFormat = remember(locale) { java.text.SimpleDateFormat("EEE d MMM", locale) }
     val text = if (app.tiviate.ui.theme.ThemeState.clockShowDate) {
-        java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(now)) + "  " + formatTime(now)
+        dateFormat.format(Date(now)) + "  " + formatTime(now)
     } else {
         formatTime(now)
     }
@@ -91,18 +93,27 @@ fun ProgressLine(progress: Float, modifier: Modifier = Modifier, height: Dp = 3.
 @Composable
 fun Spinner(size: Dp = 44.dp, modifier: Modifier = Modifier) {
     if (!app.tiviate.ui.theme.ThemeState.loadingSpinner) return // Settings → Appearance: "Loading spinner" off
-    val transition = rememberInfiniteTransition(label = "spin")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "angle")
-    Canvas(modifier.size(size).graphicsLayer { rotationZ = angle }) {
-        val stroke = 4.dp.toPx()
+    val animate = app.tiviate.ui.theme.ThemeState.animations
+    val angle = if (animate) {
+        val transition = rememberInfiniteTransition(label = "spin")
+        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "angle").value
+    } else {
+        0f
+    }
+    val brush = Tokens.BrandGradient
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val strokePx = with(density) { 4.dp.toPx() }
+    val stroke = remember(strokePx) { Stroke(strokePx) }
+    val topLeft = remember(strokePx) { Offset(strokePx / 2f, strokePx / 2f) }
+    Canvas(modifier.size(size).graphicsLayer { if (animate) rotationZ = angle }) {
         drawArc(
-            brush = Tokens.BrandGradient,
+            brush = brush,
             startAngle = 0f,
             sweepAngle = 270f,
             useCenter = false,
-            topLeft = Offset(stroke / 2, stroke / 2),
-            size = Size(this.size.width - stroke, this.size.height - stroke),
-            style = Stroke(stroke),
+            topLeft = topLeft,
+            size = Size((this.size.width - strokePx).coerceAtLeast(0f), (this.size.height - strokePx).coerceAtLeast(0f)),
+            style = stroke,
         )
     }
 }

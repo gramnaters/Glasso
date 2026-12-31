@@ -37,6 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import app.tiviate.data.Parental
 import app.tiviate.ui.player.focusSoon
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.t
 import kotlinx.coroutines.launch
 import app.tiviate.ui.tf
@@ -50,11 +62,12 @@ import app.tiviate.ui.theme.Tokens
 fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
     var digits by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    var recoveryError by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     BackHandler(onBack = onCancel)
     LaunchedEffect(Unit) { focusSoon(first) }
     // "Pause the PIN after 5 wrong tries" (Settings): the pad waits, and says for how long.
-    val prefs = app.tiviate.ui.LocalGraph.current.settings.screenSettings.collectAsState(app.tiviate.data.AppSettings()).value
+    val prefs = app.tiviate.ui.LocalGraph.current.settings.screenSettings.collectAsStateWithLifecycle(app.tiviate.data.AppSettings()).value
     val lockout = prefs.pinLockout
     // "Close the PIN screen after" (Reddit): no key for that long, and the PIN screen goes back where it came from.
     val cancel by androidx.compose.runtime.rememberUpdatedState(onCancel)
@@ -62,6 +75,7 @@ fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
         if (prefs.pinTimeoutSec > 0) { kotlinx.coroutines.delay(prefs.pinTimeoutSec * 1_000L); cancel() }
     }
     val wait by produceState(Parental.guard.waitMs()) { while (true) { value = Parental.guard.waitMs(); kotlinx.coroutines.delay(500) } }
+    val lockedOut = lockout && wait > 0
     fun add(d: Char) {
         if (lockout && Parental.guard.waitMs() > 0) return
         if (digits.length >= Parental.PIN_LENGTH) return
@@ -74,7 +88,7 @@ fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
         }
     }
     val message = when {
-        lockout && wait > 0 -> tf("Too many wrong PINs. Try again in %d s", ((wait + 999) / 1000).toInt())
+        lockedOut -> tf("Too many wrong PINs. Try again in %d s", ((wait + 999) / 1000).toInt())
         wrong -> t("Wrong PIN")
         else -> " "
     }
@@ -85,14 +99,16 @@ fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     if (recovering) {
         app.tiviate.ui.organise.TextInputDialog(t("Forgot PIN?"), t("Recovery word"), "", onSave = { word ->
-            recovering = false
             if (Parental.recovers(prefs, word)) {
+                recovering = false
+                recoveryError = null
                 graph.appScope.launch { graph.settings.update { it.copy(pinHash = null, pinRecoveryHash = null) } }
                 graph.player.unlock()
                 android.widget.Toast.makeText(context, t("PIN removed. Choose a new one in Settings → Parental control."), android.widget.Toast.LENGTH_LONG).show()
                 cancel()
             } else {
-                android.widget.Toast.makeText(context, t("That's not the recovery word"), android.widget.Toast.LENGTH_LONG).show()
+                recoveryError = t("That's not the recovery word")
+                recovering = false
             }
         }, onCancel = { recovering = false }, tag = "pin_recovery_check")
         return
@@ -100,13 +116,16 @@ fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
     val sheet = usesBottomSheets()
     val forgot = prefs.pinRecoveryHash != null
     val pad = @Composable {
-        PinPad(title, digits.length, message, first, onCancel, onDelete = { digits = digits.dropLast(1) }, onDigit = ::add)
-        if (forgot) ActionButton(t("Forgot PIN?"), { recovering = true }, tag = "pin_forgot")
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            PinPad(title, digits.length, recoveryError ?: message, lockedOut, first, onCancel, onDelete = { digits = digits.dropLast(1) }, onDigit = ::add)
+            if (forgot) ActionButton(t("Forgot PIN?"), { recoveryError = null; recovering = true }, tag = "pin_forgot")
+        }
     }
     if (sheet) {
-        BottomSheet(onCancel, "pin_dialog") { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { pad() } }
+        BottomSheet(onCancel, "pin_dialog") { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { pad() } }
         return
     }
+    val cardShape = remember { RoundedCornerShape(24.dp) }
     Box(
         Modifier.fillMaxSize().background(Tokens.Scrim).testTag("pin_dialog")
             .focusProperties { onExit = { cancelFocusChange() } }
@@ -123,16 +142,35 @@ fun PinDialog(title: String, onPin: (String) -> Boolean, onCancel: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.background(Tokens.Surface, Tokens.Shape).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { pad() }
+        Column(
+            Modifier.nuvioCardGlass(cardShape, fallback = Tokens.Surface.copy(alpha = 0.96f))
+                .border(1.dp, Tokens.GlassRimSoft, cardShape)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { pad() }
     }
 }
 
 /** Title, the dots, and the 3 × 4 keypad. */
 @Composable
-private fun PinPad(title: String, entered: Int, message: String, first: FocusRequester, onCancel: () -> Unit, onDelete: () -> Unit, onDigit: (Char) -> Unit) {
+private fun PinPad(
+    title: String,
+    entered: Int,
+    message: String,
+    lockedOut: Boolean,
+    first: FocusRequester,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    onDigit: (Char) -> Unit,
+) {
+    val dotsDescription = tf("%d of %d digits entered", entered, Parental.PIN_LENGTH)
+    val deleteLabel = t("Delete digit")
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(title, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.testTag("pin_dots")) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.semantics { contentDescription = dotsDescription }.testTag("pin_dots"),
+        ) {
             repeat(Parental.PIN_LENGTH) { i ->
                 Box(Modifier.size(16.dp).background(if (i < entered) Tokens.Cyan else Tokens.Outline, CircleShape))
             }
@@ -142,20 +180,31 @@ private fun PinPad(title: String, entered: Int, message: String, first: FocusReq
         keys.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { k ->
-                    val label = when (k) { "cancel" -> t("Cancel"); "delete" -> "⌫"; else -> k }
+                    val isDigit = k.length == 1
+                    val keyDisabled = lockedOut && isDigit
                     FocusSurface(
                         onClick = {
                             when (k) {
                                 "cancel" -> onCancel()
                                 "delete" -> onDelete()
-                                else -> onDigit(k[0])
+                                else -> if (!lockedOut) onDigit(k[0])
                             }
                         },
-                        modifier = (if (k == "1") Modifier.focusRequester(first) else Modifier).size(width = 84.dp, height = 52.dp).testTag("pin_$k"),
+                        modifier = (if (k == "1") Modifier.focusRequester(first) else Modifier)
+                            .widthIn(min = 84.dp)
+                            .size(width = 88.dp, height = 52.dp)
+                            .alpha(if (keyDisabled) 0.4f else 1f)
+                            .testTag("pin_$k"),
                         shape = Tokens.SmallShape,
+                        container = Color.White.copy(alpha = 0.08f),
+                        focusedContainer = Tokens.Focused,
                     ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(label, style = TextStyle(color = Tokens.Text, fontSize = if (k.length == 1) Tokens.HeadingSize else Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                            when (k) {
+                                "delete" -> Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = deleteLabel, tint = Tokens.Text, modifier = Modifier.size(22.dp))
+                                "cancel" -> Text(t("Cancel"), maxLines = 1, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+                                else -> Text(k, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
+                            }
                         }
                     }
                 }

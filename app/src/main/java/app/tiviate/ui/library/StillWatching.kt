@@ -3,10 +3,14 @@ package app.tiviate.ui.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import app.tiviate.ui.player.Choice
 import app.tiviate.ui.player.ChoiceDialog
 import app.tiviate.ui.t
+import app.tiviate.ui.tf
 import kotlinx.coroutines.delay
 
 /**
@@ -19,9 +23,17 @@ fun stillWatchingDue(autoPlays: Int, hadInput: Boolean, limit: Int = 3) = !hadIn
 @Composable
 internal fun StillWatchingDialog(onNext: () -> Unit, onClose: () -> Unit) {
     val close by rememberUpdatedState(onClose)
-    LaunchedEffect(Unit) { delay(60_000); close() }
+    var secondsLeft by remember { mutableIntStateOf(60) }
+    LaunchedEffect(Unit) {
+        while (secondsLeft > 0) {
+            delay(1_000)
+            secondsLeft--
+        }
+        close()
+    }
     ChoiceDialog(
         t("Still watching?"), listOf(Choice(t("Next episode"), false, onClick = onNext), Choice(t("Close"), false, onClick = onClose)),
+        message = tf("Closing in %d s", secondsLeft),
         tag = "vod_still_watching", onDismiss = onClose,
     )
 }

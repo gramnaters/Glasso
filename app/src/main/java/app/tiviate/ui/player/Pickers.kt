@@ -1,5 +1,7 @@
 package app.tiviate.ui.player
 
+import androidx.compose.material.icons.rounded.Check
+
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import android.content.res.Configuration
@@ -140,14 +142,22 @@ fun ChoiceDialog(
     LaunchedEffect(Unit) {
         repeat(20) {
             delay(250)
-            if (!holdsFocus && (choices.isNotEmpty() || toggle != null)) runCatching { first.requestFocus() }
+            if (holdsFocus) return@LaunchedEffect
+            if (choices.isNotEmpty() || toggle != null) runCatching { first.requestFocus() }
         }
     }
-    Box(Modifier.fillMaxSize().background(Tokens.ScrimSoft).testTag(tag), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxSize().background(Tokens.ScrimSoft).testTag(tag)
+            .pointerInput(onDismiss) { detectTapGestures { onDismiss?.invoke() } },
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             Modifier
-                .width(560.dp)
+                .padding(16.dp)
+                .widthIn(max = 560.dp)
                 .nuvioCardGlass(Tokens.Shape, blurRadius = 22.dp)
+                .border(1.dp, Tokens.GlassRimSoft, Tokens.Shape)
+                .pointerInput(Unit) { detectTapGestures { } }
                 .padding(24.dp)
                 .onFocusChanged { holdsFocus = it.hasFocus }
                 // The arrows stay in the list (Reddit: Left took the focus out, onto the screen behind); OK and Back close it.
@@ -161,7 +171,7 @@ fun ChoiceDialog(
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            body(Modifier.heightIn(max = 420.dp))
+            body(Modifier.heightIn(max = 320.dp))
         }
     }
 }
@@ -180,7 +190,7 @@ private fun ChoiceRow(label: String, selected: Boolean, modifier: Modifier, onCl
                 Text(label, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
                 detail?.let { Text(it, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
             }
-            if (selected) Text("✓", style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.Bold))
+            if (selected) androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -480,7 +490,7 @@ fun StatsOverlay(engine: PlaybackEngine) {
             statsLines(stats).forEach { (k, v) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(k, modifier = Modifier.width(120.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
-                    Text(v, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium))
+                    Text(v, style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
                 }
             }
         }

@@ -31,6 +31,14 @@ import app.tiviate.ui.player.focusSoon
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
 import app.tiviate.ui.theme.Tokens
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.ui.graphics.Color
+import androidx.tv.material3.Icon
+import app.tiviate.ui.glass.nuvioSheetGlass
 import kotlinx.coroutines.delay
 
 /** A programme with a reminder is about to start: watch it now, or not. Goes away by itself after a minute. */
@@ -39,36 +47,51 @@ fun ReminderPrompt(reminder: Reminder, onWatch: () -> Unit, onDismiss: () -> Uni
     val watch = remember { FocusRequester() }
     BackHandler(onBack = onDismiss)
     LaunchedEffect(reminder) { focusSoon(watch) }
+    val (waitMs, _) = remember(autoSwitch, reminder.startMs) { reminderEnd(autoSwitch, reminder.startMs - System.currentTimeMillis()) }
     LaunchedEffect(reminder, autoSwitch) {
         val (wait, switch) = reminderEnd(autoSwitch, reminder.startMs - System.currentTimeMillis())
         delay(wait)
         if (switch) onWatch() else onDismiss()
     }
     if (usesBottomSheets()) {
-        BottomSheet(onDismiss, "reminder_prompt") { ReminderBody(reminder, watch, onWatch, onDismiss, autoSwitch) }
+        BottomSheet(onDismiss, "reminder_prompt") { ReminderBody(reminder, watch, onWatch, onDismiss, autoSwitch, waitMs) }
         return
     }
+    val shape = remember { RoundedCornerShape(22.dp) }
     Box(
         Modifier.fillMaxSize().padding(Tokens.SafeMargin).testTag("reminder_prompt")
             .focusProperties { onExit = { cancelFocusChange() } }.focusGroup(),
         contentAlignment = Alignment.BottomEnd,
     ) {
-        Column(Modifier.widthIn(max = 460.dp).background(Tokens.Surface, Tokens.Shape).padding(20.dp)) { ReminderBody(reminder, watch, onWatch, onDismiss, autoSwitch) }
+        Column(
+            Modifier.widthIn(max = 460.dp)
+                .nuvioSheetGlass(shape)
+                .border(1.dp, Tokens.GlassRimSoft, shape)
+                .padding(20.dp),
+        ) { ReminderBody(reminder, watch, onWatch, onDismiss, autoSwitch, waitMs) }
     }
 }
 
 @Composable
-private fun ReminderBody(reminder: Reminder, watch: FocusRequester, onWatch: () -> Unit, onDismiss: () -> Unit, autoSwitch: Boolean) {
+private fun ReminderBody(reminder: Reminder, watch: FocusRequester, onWatch: () -> Unit, onDismiss: () -> Unit, autoSwitch: Boolean, waitMs: Long) {
+        val startedAt = remember(reminder, autoSwitch) { System.currentTimeMillis() }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Reminder"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
+                Text(t("Reminder"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+            }
             Text(reminder.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
             Text(tf("Starts at %1\$s on %2\$s", formatTime(reminder.startMs), reminder.channelName), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
             // Counts down to the start (reminders can come up to 15 minutes early).
             val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(1_000) } }
-            reminderCountdown(reminder.startMs - now)?.let {
+            val left = (reminder.startMs - now).coerceAtLeast(0L)
+            reminderCountdown(left)?.let {
                 Text(if (autoSwitch) tf("Switching in %s", it) else tf("Starts in %s", it), modifier = Modifier.testTag("reminder_countdown"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val total = waitMs.coerceAtLeast(1_000L)
+            val progress = (1f - ((now - startedAt).toFloat() / total)).coerceIn(0f, 1f)
+            ProgressLine(progress, height = 4.dp)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionButton(if (reminder.game != null) t("Watch game") else t("Watch"), onWatch, Modifier.focusRequester(watch), primary = true, tag = "reminder_watch")
                 ActionButton(t("Dismiss"), onDismiss, tag = "reminder_dismiss")
             }

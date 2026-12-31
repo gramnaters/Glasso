@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,7 +154,7 @@ fun AssistantScreen() {
             contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (turns.isEmpty() && asking == null) item { Suggestions(tv, ::send) }
-            items(turns) { turn ->
+            itemsIndexed(turns, key = { i, t -> "${i}_${t.question.hashCode()}" }, contentType = { _, _ -> "turn" }) { _, turn ->
                 TurnView(
                     turn,
                     onUndo = { c -> graph.appScope.launch { assistant.undo(c) } },
@@ -187,7 +187,10 @@ fun AssistantScreen() {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Question(q)
-                        Text(working ?: t("Thinking…"), style = TextStyle(color = Tokens.TextSecondary, fontSize = 15.sp), modifier = Modifier.testTag("assistant_working"))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            app.tiviate.ui.components.Spinner(18.dp)
+                            Text(working ?: t("Thinking…"), style = TextStyle(color = Tokens.TextSecondary, fontSize = 15.sp), modifier = Modifier.testTag("assistant_working"))
+                        }
                     }
                 }
             }
@@ -214,24 +217,26 @@ fun AssistantScreen() {
         }
         }
         note?.let { Text(it, style = TextStyle(color = Tokens.Cyan, fontSize = 14.sp)) }
-        Row(Modifier.fillMaxWidth().padding(bottom = if (tv) 24.dp else 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val canSend = text.isNotBlank() && asking == null
+        Row(Modifier.fillMaxWidth().padding(bottom = if (tv) 24.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // In a box of its own: on touch screens the field fills its parent's width, which pushed Ask off the row.
             Box(Modifier.weight(1f)) {
                 TvTextField(
-                    t("Ask Tiviate"), text, { text = it }, Modifier.focusRequester(field), tag = "assistant_field",
-                    hint = t("Play the news, what films are on tonight, make the subtitles bigger…"),
+                    if (tv) t("Ask Tiviate") else "", text, { text = it }, Modifier.focusRequester(field), tag = "assistant_field",
+                    hint = t("Ask anything…"),
                     keyboardType = KeyboardType.Text, imeAction = ImeAction.Search, onSearch = { send(text) }, clearable = true,
+                    pill = !tv, pasteable = false,
                 )
             }
             if (canSpeak) {
                 FocusSurface(
                     onClick = { runCatching { listen.launch(speech) } },
-                    modifier = Modifier.size(52.dp).testTag("assistant_mic"), shape = CircleShape, container = Tokens.Surface,
+                    modifier = Modifier.size(48.dp).testTag("assistant_mic"), shape = CircleShape, container = Tokens.Surface,
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, contentDescription = t("Voice search"), tint = Tokens.Text) }
                 }
             }
-            ActionButton(t("Ask"), { send(text) }, primary = true, tag = "assistant_send")
+            ActionButton(t("Ask"), { send(text) }, primary = true, tag = "assistant_send", enabled = canSend, loading = asking != null)
         }
     }
 }

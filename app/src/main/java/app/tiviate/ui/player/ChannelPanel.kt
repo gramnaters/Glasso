@@ -39,7 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -527,8 +527,8 @@ private fun ProgrammeColumn(
         list = graph.db.epg().programmesFor(listOf(ref), now - back, now + 24 * 3_600_000L)
     }
     // GitHub #153: while an archived programme of this channel plays, the list starts on it, not on what's live.
-    val playing by graph.player.current.collectAsState()
-    val catchup by graph.player.catchup.collectAsState()
+    val playing by graph.player.current.collectAsStateWithLifecycle()
+    val catchup by graph.player.catchup.collectAsStateWithLifecycle()
     val from = catchup?.startMs?.takeIf { playing?.playlistId == channel.playlistId && playing?.stableKey == channel.stableKey } ?: now
     val nowIndex = list.indexOfFirst { it.stopMs > from }.coerceAtLeast(0)
     val state = rememberLazyListState()
@@ -867,7 +867,7 @@ private fun CategoriesRail(
         verticalArrangement = Arrangement.spacedBy(3.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 8.dp),
     ) {
-        itemsIndexed(shown, key = { i, e -> "$i-${e.hashCode()}" }) { i, entry ->
+        itemsIndexed(shown, key = { _, e -> when (e) { is GroupEntry.Pick -> "p:${e.category}"; is GroupEntry.SwitchPlaylist -> "s:${e.playlist.id}"; is GroupEntry.Header -> "h:${e.playlist?.id ?: -1}" } }, contentType = { _, e -> e.javaClass.simpleName }) { i, entry ->
             if (entry is RailEntry.Header && entry.playlist == null) {
                 Text(
                     t("All playlists"), modifier = Modifier.padding(start = 12.dp, top = 4.dp).testTag("rail_header_all"),
@@ -936,7 +936,7 @@ private fun panelBackground() = Tokens.Background.copy(alpha = 0.95f * (1f - app
 internal fun groupCountsShown(): Boolean {
     val graph = app.tiviate.ui.LocalGraph.current
     val flow = remember(graph) { graph.settings.screenSettings.map { it.groupCounts }.distinctUntilChanged() }
-    return flow.collectAsState(initial = true).value
+    return flow.collectAsStateWithLifecycle(initialValue = true).value
 }
 
 @Composable

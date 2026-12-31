@@ -2,6 +2,7 @@ package app.tiviate.ui.welcome
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -106,13 +108,34 @@ fun WelcomeScreen() {
     if (joining) app.tiviate.ui.settings.SyncCodeDialog { joining = false }
     if (browsing) BackupBrowserDialog({ browsing = false; graph.restoreRequest.value = it }, { browsing = false }) { browsing = false; openPicker() }
     val caption = note ?: t("New device or a reinstall? Your playlists and settings come back.")
+    val captionColor = if (note != null) Tokens.Danger else Tokens.TextSecondary
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var demoBusy by remember { mutableStateOf(false) }
     // A new viewer or a store reviewer sees Tiviate working before they have a playlist of their own.
     val demo: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ActionButton(t("Try free demo channels"), {
-                scope.launch { nav.push(Screen.Syncing(graph.playlists.addDemo(t("Demo: free open movies")))) }
-            }, tag = "welcome_demo", icon = Icons.Rounded.PlayCircle)
+            ActionButton(
+                t("Try free demo channels"),
+                {
+                    if (!demoBusy) {
+                        demoBusy = true
+                        scope.launch {
+                            try {
+                                nav.push(Screen.Syncing(graph.playlists.addDemo(t("Demo: free open movies"))))
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Throwable) {
+                                demoBusy = false
+                                note = e.message?.takeIf { it.isNotBlank() } ?: t("Couldn't start demo channels.")
+                            }
+                        }
+                    }
+                },
+                enabled = !demoBusy,
+                loading = demoBusy,
+                tag = "welcome_demo",
+                icon = Icons.Rounded.PlayCircle,
+            )
             Text(t("Open movies from the Blender Foundation (CC BY). Delete the Demo playlist like any other."), Modifier.padding(start = 4.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp))
         }
     }
@@ -149,7 +172,7 @@ fun WelcomeScreen() {
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     restore()
-                    Text(caption, style = TextStyle(color = Tokens.TextSecondary, fontSize = 12.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
+                    Text(caption, style = TextStyle(color = captionColor, fontSize = 12.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
                 }
             }
         } else {
@@ -166,7 +189,7 @@ fun WelcomeScreen() {
                     // Wraps: with "Sync from another device" beside Restore, one row cut the last button's words.
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { restore() }
-                    Text(caption, Modifier.padding(top = 10.dp, start = 4.dp).widthIn(max = 320.dp), style = TextStyle(color = Tokens.TextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp))
+                    Text(caption, Modifier.padding(top = 10.dp, start = 4.dp).widthIn(max = 320.dp), style = TextStyle(color = captionColor, fontSize = 12.5.sp, lineHeight = 18.sp))
                 }
                 Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     sources(160.dp, false)
@@ -210,29 +233,30 @@ internal fun brandTitle(text: String, name: String): Pair<String, Int> {
 private fun SourceCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier, height: Dp, phone: Boolean, primary: Boolean = false, onClick: () -> Unit) {
     val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
     var focused by remember { mutableStateOf(false) }
-    val lit = if (touch) primary else focused
+    val lit = focused
     val badge = if (phone) 44.dp else 52.dp
+    val cardShape = RoundedCornerShape(22.dp)
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = height).fillMaxHeight().onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(if (phone) 20.dp else 22.dp),
+        modifier = modifier.heightIn(min = height).fillMaxHeight().border(1.dp, Tokens.GlassRimSoft, cardShape).onFocusChanged { focused = it.isFocused },
+        shape = cardShape,
         container = if (lit) Tokens.Focused else Tokens.Surface,
-        scale = if (Tokens.FocusScale > 1f) 1.04f else 1f,
+        scale = if (touch) 1f else if (Tokens.FocusScale > 1f) 1.04f else 1f,
     ) {
         Column(Modifier.fillMaxHeight().fillMaxWidth().padding(if (phone) 16.dp else 20.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(
                     Modifier.size(badge).background(
-                        if (lit) Tokens.Cyan else Tokens.Cyan.copy(alpha = 0.16f).compositeOver(Tokens.Surface),
+                        if (lit) Tokens.Cyan else Color.White.copy(alpha = 0.08f),
                         if (lit) CircleShape else RoundedCornerShape(if (phone) 14.dp else 16.dp),
                     ),
                     contentAlignment = Alignment.Center,
-                ) { Icon(icon, contentDescription = null, tint = if (lit) Tokens.Background else Tokens.Cyan, modifier = Modifier.size(badge / 2)) }
+                ) { Icon(icon, contentDescription = null, tint = if (lit) Tokens.Background else Tokens.Text, modifier = Modifier.size(badge / 2)) }
                 if (lit && !phone) Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(22.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(if (phone) 3.dp else 4.dp)) {
                 Text(title, maxLines = 2, style = TextStyle(color = Tokens.Text, fontSize = if (phone) 17.sp else 20.sp, fontWeight = FontWeight.Bold))
-                Text(subtitle, maxLines = 2, style = TextStyle(color = if (lit) Tokens.Text.copy(alpha = 0.85f) else Tokens.TextSecondary, fontSize = if (phone) 12.5.sp else 13.sp, lineHeight = if (phone) 17.sp else 18.sp))
+                Text(subtitle, maxLines = 2, style = TextStyle(color = if (lit) Tokens.Text.copy(alpha = 0.85f) else Tokens.TextSecondary, fontSize = if (phone) 12.sp else 13.sp, lineHeight = if (phone) 17.sp else 18.sp))
             }
         }
     }

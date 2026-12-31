@@ -468,6 +468,7 @@ private fun Episodes(
         // Open on the season of the episode watched last, otherwise the first.
         mutableIntStateOf(progress.maxByOrNull { it.updatedAt }?.let { last -> episodes.firstOrNull { LibraryRepository.episodeKey(it.id) == last.itemKey }?.season } ?: seasons.firstOrNull() ?: 1)
     }
+    val seasonCounts = remember(episodes) { episodes.groupingBy { it.season }.eachCount() }
     val inSeason = remember(episodes, season) { episodes.filter { it.season == season } }
     val requesters = remember(inSeason) { List(inSeason.size) { FocusRequester() } }
     val row = rememberLazyListState()
@@ -506,7 +507,7 @@ private fun Episodes(
             if (seasons.size > 1) LazyRow(Modifier.roomForFocus(), contentPadding = FocusRoom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(seasons, key = { "s$it" }) { n ->
                     // Moving through the seasons shows each one's episodes.
-                    SeasonTab(n, episodes.count { it.season == n }, n == season, Modifier.onFocusChanged { if (it.hasFocus) season = n }) { season = n }
+                    SeasonTab(n, seasonCounts[n] ?: 0, n == season, Modifier.onFocusChanged { if (it.hasFocus) season = n }) { season = n }
                 }
             }
             LazyRow(state = row, modifier = Modifier.roomForFocus(), contentPadding = FocusRoom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -540,23 +541,31 @@ private fun Episodes(
             graph.appScope.launch { app.tiviate.data.record.Recordings.downloadAll(context, plays, at) }
             android.widget.Toast.makeText(context, tf("Downloading %d episodes. They're in Recordings.", plays.size), android.widget.Toast.LENGTH_LONG).show()
         }
-        app.tiviate.ui.player.ChoiceDialog(
-            t("Download season"),
-            listOf(
-                app.tiviate.ui.player.Choice(t("Now"), false) { queue(null) },
-                app.tiviate.ui.player.Choice(t("Tonight at 2:00"), false) { queue(app.tiviate.data.record.Recordings.tonightAt2(System.currentTimeMillis())) },
-            ),
-            tag = "series_download_when", onDismiss = { downloadAsk = false },
-        )
-        // On a TV, Back is the page's: it left the series page with the question still open.
-        androidx.activity.compose.BackHandler { downloadAsk = false }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { downloadAsk = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            app.tiviate.ui.player.ChoiceDialog(
+                t("Download season"),
+                listOf(
+                    app.tiviate.ui.player.Choice(t("Now"), false) { queue(null) },
+                    app.tiviate.ui.player.Choice(t("Tonight at 2:00"), false) { queue(app.tiviate.data.record.Recordings.tonightAt2(System.currentTimeMillis())) },
+                ),
+                tag = "series_download_when", onDismiss = { downloadAsk = false },
+            )
+        }
     }
     if (asking) {
-        TextInputDialog(
-            t("Go to episode"), t("Episode number"), "",
-            onSave = { v -> asking = false; target = v.trim().toIntOrNull() },
-            onCancel = { asking = false }, tag = "series_goto_dialog",
-        )
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { asking = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            TextInputDialog(
+                t("Go to episode"), t("Episode number"), "",
+                onSave = { v -> asking = false; target = v.trim().toIntOrNull() },
+                onCancel = { asking = false }, tag = "series_goto_dialog",
+            )
+        }
     }
 }
 

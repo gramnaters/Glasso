@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,7 +42,7 @@ import app.tiviate.ui.t
 import app.tiviate.ui.theme.Tokens
 
 private const val DAY = 86_400_000L
-private val ON_AIR = Color(0xFF0F1A2E)
+// ON_AIR uses Tokens.Selected so live rows match the selected accent and background theme.
 
 /**
  * [channel]'s programmes, from as far back as its archive (or [pastDays] of guide) reaches to two days ahead.
@@ -83,6 +83,7 @@ fun ChannelProgrammes(
     guessCatchup: Boolean = false,
     /** Phones (GitHub #146, trmdi): two lines of each programme's description under its title. */
     descriptions: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
     onClick: ((ProgrammeEntity) -> Unit)? = null,
 ) {
     Box(modifier.testTag("guide_channel_programmes")) {
@@ -90,14 +91,11 @@ fun ChannelProgrammes(
             Text(t("No programme information"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             return@Box
         }
-        val haze = app.tiviate.ui.phone.LocalHazeState.current
         LazyColumn(
             state = state,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (haze != null) Modifier.hazeSource(haze) else Modifier),
+            modifier = Modifier.fillMaxSize(),
             userScrollEnabled = onClick != null,
-            contentPadding = PaddingValues(vertical = 4.dp),
+            contentPadding = contentPadding,
         ) {
             itemsIndexed(programmes, key = { _, p -> p.id }) { i, p ->
                 Column {
@@ -119,14 +117,14 @@ private fun ProgrammeLine(channel: ChannelEntity, p: ProgrammeEntity, now: Long,
     val replay = Catchup.available(Catchup.effectiveType(channel.catchupType, channel.catchupSource, guessCatchup), channel.catchupSource, channel.catchupDays, p.startMs, p.stopMs, now)
     Row(
         modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
-            .background(if (selected) Tokens.Raised else if (live) ON_AIR else Color.Transparent, Tokens.SmallShape)
+            .background(if (selected) Tokens.Raised else if (live) Tokens.Selected else Color.Transparent, Tokens.SmallShape)
             .then(if (selected) Modifier.border(1.dp, Tokens.Selector.copy(alpha = 0.45f), Tokens.SmallShape).testTag("guide_programme_selected") else Modifier)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            formatTime(p.startMs), modifier = Modifier.width(56.dp),
+            formatTime(p.startMs), modifier = Modifier.widthIn(min = 58.dp), maxLines = 1, softWrap = false,
             style = TextStyle(color = if (live) Tokens.Cyan else Tokens.TextSecondary, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold),
         )
         if (replay) Icon(Icons.Rounded.History, contentDescription = t("Catch-up"), tint = Tokens.Cyan, modifier = Modifier.size(14.dp))

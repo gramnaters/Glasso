@@ -1,5 +1,11 @@
 package app.tiviate.ui.organise
 
+import androidx.compose.material.icons.rounded.SwapVert
+
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+
 import app.tiviate.ui.components.ListFocusRoom
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -20,7 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -224,7 +230,7 @@ internal fun libraryReorderRows(groups: List<app.tiviate.data.db.LibraryGroup>, 
 fun ManageGroupsScreen(playlistId: Long) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
-    val groups by graph.channels.allGroups(playlistId).collectAsState(initial = emptyList<GroupRow>())
+    val groups by graph.channels.allGroups(playlistId).collectAsStateWithLifecycle(initialValue = emptyList<GroupRow>())
     var reorder by remember { mutableStateOf(false) }
     val list = remember { mutableStateListOf<Pair<String, String>>() }
     LaunchedEffect(reorder) { if (reorder) { list.clear(); list.addAll(groupReorderRows(groups)) } }
@@ -293,12 +299,12 @@ fun ManageGroupsScreen(playlistId: Long) {
 fun ManageLibraryGroupsScreen(playlistId: Long, series: Boolean) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
-    val groups by remember(playlistId, series) { graph.library.groups(playlistId, series) }.collectAsState(initial = emptyList())
+    val groups by remember(playlistId, series) { graph.library.groups(playlistId, series) }.collectAsStateWithLifecycle(initialValue = emptyList())
     // Reorder groups (Reddit, WillingObscurity): the same list as the TV groups'; films without a group are "Other" (key "").
     var reorder by remember { mutableStateOf(false) }
     // Lock groups (WillingObscurity again): their titles ask for the PIN, as a locked TV group's channels do.
     var locking by remember { mutableStateOf(false) }
-    val settings by graph.settings.screenSettings.collectAsState(initial = graph.settings.latest)
+    val settings by graph.settings.screenSettings.collectAsStateWithLifecycle(initialValue = graph.settings.latest)
     var pinFor by remember { mutableStateOf<(() -> Unit)?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     fun toggleLock(name: String?) {
@@ -311,11 +317,6 @@ fun ManageLibraryGroupsScreen(playlistId: Long, series: Boolean) {
             else -> change()
         }
     }
-    pinFor?.let { then ->
-        app.tiviate.ui.components.PinDialog(t("Enter the PIN"), onPin = { pin ->
-            app.tiviate.data.Parental.matches(settings, pin).also { if (it) { graph.player.unlock(); pinFor = null; then() } }
-        }, onCancel = { pinFor = null })
-    }
     val list = remember { mutableStateListOf<Pair<String, String>>() }
     val other = t("Other")
     LaunchedEffect(reorder) { if (reorder) { list.clear(); list.addAll(libraryReorderRows(groups, other)) } }
@@ -324,6 +325,7 @@ fun ManageLibraryGroupsScreen(playlistId: Long, series: Boolean) {
     fun setHidden(names: List<String?>, hidden: Boolean) { scope.launch { graph.library.setGroupsHidden(playlistId, series, names, hidden) } }
     var filter by remember { mutableStateOf("") }
     val shown = remember(groups, filter, other) { matching(groups, filter) { it.name ?: other } }
+    Box(Modifier.fillMaxSize()) {
     ManagerFrame(
         t("Manage groups"),
         when {
@@ -365,6 +367,12 @@ fun ManageLibraryGroupsScreen(playlistId: Long, series: Boolean) {
                 }
             }
         }
+    }
+    pinFor?.let { then ->
+        app.tiviate.ui.components.PinDialog(t("Enter the PIN"), onPin = { pin ->
+            app.tiviate.data.Parental.matches(settings, pin).also { if (it) { graph.player.unlock(); pinFor = null; then() } }
+        }, onCancel = { pinFor = null })
+    }
     }
 }
 
@@ -416,11 +424,11 @@ fun ReorderList(items: SnapshotStateList<Pair<String, String>>, onDrop: (List<Pa
                     if (isPicked && touch) {
                         // Reddit (opolanin26): to the top or the bottom in one tap, as Left/Right do on a TV.
                         listOf(
-                            Triple("", t("Move to the top"), Int.MIN_VALUE), Triple("▲", t("Move up"), -1),
-                            Triple("▼", t("Move down"), 1), Triple("", t("Move to the bottom"), Int.MAX_VALUE),
-                        ).forEach { (arrow, description, step) ->
+                            Triple("top", t("Move to the top"), Int.MIN_VALUE), Triple("up", t("Move up"), -1),
+                            Triple("down", t("Move down"), 1), Triple("bottom", t("Move to the bottom"), Int.MAX_VALUE),
+                        ).forEach { (_, description, step) ->
                             Box(
-                                Modifier.size(44.dp).clip(CircleShape)
+                                Modifier.size(48.dp).clip(CircleShape)
                                     .clickable {
                                         val at = items.indexOfFirst { it.first == key }
                                         move(at, when (step) { Int.MIN_VALUE -> 0; Int.MAX_VALUE -> items.lastIndex; else -> at + step })
@@ -429,15 +437,20 @@ fun ReorderList(items: SnapshotStateList<Pair<String, String>>, onDrop: (List<Pa
                                     .testTag(when (step) { Int.MIN_VALUE -> "reorder_top"; Int.MAX_VALUE -> "reorder_bottom"; -1 -> "reorder_up"; else -> "reorder_down" }),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                when (step) {
-                                    Int.MIN_VALUE -> androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Rounded.VerticalAlignTop, contentDescription = null, tint = Tokens.Cyan)
-                                    Int.MAX_VALUE -> androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Rounded.VerticalAlignBottom, contentDescription = null, tint = Tokens.Cyan)
-                                    else -> Text(arrow, style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.HeadingSize))
+                                val icon = when (step) {
+                                    Int.MIN_VALUE -> androidx.compose.material.icons.Icons.Rounded.VerticalAlignTop
+                                    Int.MAX_VALUE -> androidx.compose.material.icons.Icons.Rounded.VerticalAlignBottom
+                                    -1 -> androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp
+                                    else -> androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown
                                 }
+                                androidx.tv.material3.Icon(icon, contentDescription = null, tint = Tokens.Cyan)
                             }
                         }
                     } else if (isPicked) {
-                        Text(t("Moving ↕"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Rounded.SwapVert, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
+                            Text(t("Moving"), style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
+                        }
                     }
                 }
             }
@@ -459,7 +472,7 @@ val OPTION_CARD_TITLES = mapOf(
 @Composable
 fun OptionCardsScreen() {
     val graph = LocalGraph.current
-    val settings by graph.settings.settings.collectAsState(initial = app.tiviate.data.AppSettings())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = app.tiviate.data.AppSettings())
     ShowHideOrder(
         t("Option cards"), "option_cards", "cards_mode", "card_row_", settings.optionCards, settings.hiddenOptionCards, OPTION_CARD_TITLES,
         showHint = t("OK shows or hides a card in the fullscreen options (Down / Menu)."),
@@ -495,7 +508,7 @@ val MENU_ENTRY_TITLES = mapOf(
 @Composable
 fun SideMenuScreen() {
     val graph = LocalGraph.current
-    val settings by graph.settings.settings.collectAsState(initial = app.tiviate.data.AppSettings())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = app.tiviate.data.AppSettings())
     ShowHideOrder(
         t("Side menu"), "side_menu", "menu_mode", "menu_row_", settings.menuEntries, settings.hiddenMenuEntries, MENU_ENTRY_TITLES,
         showHint = t("OK shows or hides an entry in the TV side menu."),
@@ -561,7 +574,7 @@ private fun ShowHideOrder(
 fun RemoteButtonsScreen() {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
-    val settings by graph.settings.settings.collectAsState(initial = app.tiviate.data.AppSettings())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = app.tiviate.data.AppSettings())
     val buttons = app.tiviate.ui.player.RemoteButtons
     val keys = (if (settings.remoteAdvanced) buttons.ADVANCED_KEYS else emptyList()) + buttons.KEYS
     val rows = remember { (buttons.ADVANCED_KEYS + buttons.KEYS).associate { it.first to FocusRequester() } }

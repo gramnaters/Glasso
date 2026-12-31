@@ -1,7 +1,13 @@
 package app.tiviate.ui.components
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -95,6 +101,10 @@ fun TvTextField(
     endRoom: androidx.compose.ui.unit.Dp = 0.dp,
     /** Work running for what was typed (a search): a spinner in place of [leadingIcon]. */
     busy: Boolean = false,
+    /** Touch devices only: show the clipboard Paste button. Hidden by default on pills/search fields. */
+    pasteable: Boolean = !pill,
+    /** Optional inline validation error displayed below the field in [Tokens.Danger]. */
+    error: String? = null,
 ) {
     @Composable
     fun Lead(start: androidx.compose.ui.unit.Dp) {
@@ -103,7 +113,7 @@ fun TvTextField(
         else leadingIcon?.let { Icon(it, contentDescription = null, tint = Tokens.TextSecondary, modifier = m) }
     }
     val focusManager = LocalFocusManager.current
-    val shape = if (pill) Tokens.PillShape else Tokens.SmallShape
+    val shape = remember(pill) { if (pill) Tokens.PillShape else RoundedCornerShape(14.dp) }
     val textSize = if (pill) 17.sp else Tokens.BodySize
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     // Phones and tablets: a tap goes straight into the field (the TV "OK to edit" step swallowed taps).
@@ -142,6 +152,7 @@ fun TvTextField(
                     .focusRequester(input)
                     .focusProperties { canFocus = editing || touch }
                     .onFocusChanged { rowFocused = it.isFocused; if (!it.isFocused && editing) { editing = false; closeKeyboard() } }
+                    .then(if (label.isNotEmpty()) Modifier.semantics { contentDescription = label } else Modifier)
                     .then(if (tag != null) Modifier.testTag("${tag}_input") else Modifier)
                     // While editing without the keyboard shown, Up/Down still leave the field.
                     .onPreviewKeyEvent { e ->
@@ -154,7 +165,9 @@ fun TvTextField(
                     }
                     .padding(horizontal = 14.dp, vertical = if (pill) 16.dp else 12.dp),
                 decorationBox = { inner ->
-                    if (value.isEmpty() && hint.isNotEmpty()) Text(hint, maxLines = 1, style = TextStyle(color = Tokens.TextSecondary, fontSize = textSize))
+                    if (value.isEmpty() && hint.isNotEmpty()) {
+                        Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = textSize))
+                    }
                     inner()
                 },
             )
@@ -167,14 +180,19 @@ fun TvTextField(
         if (touch) {
             val context = androidx.compose.ui.platform.LocalContext.current
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-            val edge = if (rowFocused) Tokens.Cyan else Tokens.TextSecondary.copy(alpha = 0.45f)
+            val edge = when {
+                error != null -> Tokens.Danger
+                rowFocused -> Tokens.Cyan
+                else -> Tokens.TextSecondary.copy(alpha = 0.45f)
+            }
             Row(
                 Modifier.fillMaxWidth()
                     .nuvioCardGlass(
                         shape = shape,
-                        tint = if (pill) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.055f),
+                        tint = if (pill) Tokens.GlassTintStrong else Tokens.GlassTintSubtle,
                         fallback = if (pill) Tokens.Surface else Tokens.Raised,
                         blurRadius = 18.dp,
+                        allowLiveLens = !pill,
                     )
                     .border(1.dp, edge, shape)
                     .then(if (tag != null) Modifier.testTag(tag) else Modifier),
@@ -200,7 +218,7 @@ fun TvTextField(
                     Icon(Icons.Rounded.Close, contentDescription = t("Clear"), tint = Tokens.TextSecondary, modifier = Modifier.size(22.dp))
                 }
                 // Paste replaces the field with the copied text (links and logins are usually copied whole).
-                Box(
+                if (pasteable) Box(
                     Modifier.size(48.dp)
                         .focusProperties { canFocus = false }
                         .clickable(onClickLabel = t("Paste")) {
@@ -222,18 +240,21 @@ fun TvTextField(
                 onClick = { editing = true },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 52.dp)
                     .nuvioCardGlass(
                         shape = shape,
-                        tint = if (pill) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.055f),
+                        tint = if (pill) Tokens.GlassTintStrong else Tokens.GlassTintSubtle,
                         fallback = if (pill) Tokens.Surface else Tokens.Raised,
                         blurRadius = 18.dp,
+                        allowLiveLens = !pill,
                     )
+                    .then(if (error != null) Modifier.border(1.dp, Tokens.Danger, shape) else Modifier)
                     .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                 shape = shape,
                 scale = 1f,
                 // The glass modifier supplies the resting fill; this keeps the TV focus tint translucent too.
                 container = Color.Transparent,
-                focusedContainer = Color.White.copy(alpha = 0.16f),
+                focusedContainer = Tokens.FocusTint,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Lead(20.dp)
@@ -253,6 +274,9 @@ fun TvTextField(
                 }
             }
         }
+        error?.let {
+            Text(it, style = TextStyle(color = Tokens.Danger, fontSize = Tokens.CaptionSize))
+        }
     }
 }
 
@@ -265,49 +289,57 @@ fun ActionButton(
     tag: String? = null,
     icon: ImageVector? = null,
     danger: Boolean = false,
+    enabled: Boolean = true,
+    loading: Boolean = false,
 ) {
+    val active = enabled && !loading
     val fg = when {
-        primary -> Tokens.Background
+        primary -> if (Tokens.Cyan.luminance() > 0.52f) Tokens.SwitchDarkKnob else Color.White
         danger -> Tokens.Danger
         else -> Tokens.Text
     }
-    val glass = !primary && !danger
+    val glass = !primary
     val glassModifier = if (glass) {
         Modifier.nuvioCardGlass(
             shape = Tokens.PillShape,
-            tint = Color.White.copy(alpha = 0.08f),
-            fallback = Tokens.Raised,
+            tint = if (danger) Tokens.Danger.copy(alpha = 0.14f) else Tokens.GlassTintStrong,
+            fallback = if (danger) Tokens.Danger.copy(alpha = 0.18f).compositeOver(Tokens.Raised) else Tokens.Raised,
             blurRadius = 16.dp,
+            allowLiveLens = false,
         )
     } else {
         Modifier
     }
     FocusSurface(
-        onClick = onClick,
+        onClick = { if (active) onClick() },
         modifier = modifier
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled || loading) 1f else 0.45f)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(glassModifier),
         shape = Tokens.PillShape,
         container = when {
             primary -> Tokens.Cyan
-            glass -> Color.Transparent
-            else -> Tokens.Raised
+            else -> Color.Transparent
         },
         focusedContainer = when {
             primary -> Tokens.Text
             danger -> Tokens.Danger.copy(alpha = 0.3f).compositeOver(Tokens.Raised)
-            glass -> Color.White.copy(alpha = 0.20f)
-            else -> Tokens.Focused
+            else -> Color.White.copy(alpha = 0.20f)
         },
     ) {
         Row(
             // Centred: a button stretched to the full width (a phone's Play) keeps its words in the middle.
-            Modifier.align(Alignment.Center).padding(horizontal = if (icon != null) 16.dp else 20.dp, vertical = 9.dp),
+            Modifier.align(Alignment.Center).padding(horizontal = if (icon != null || loading) 16.dp else 20.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            icon?.let { Icon(it, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp)) }
-            Text(text, maxLines = 1, style = TextStyle(color = fg, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
+            if (loading && app.tiviate.ui.theme.ThemeState.loadingSpinner) {
+                Spinner(16.dp)
+            } else {
+                icon?.let { Icon(it, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp)) }
+            }
+            Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = fg, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
         }
     }
 }
@@ -336,20 +368,42 @@ val LocalRowLeft = androidx.compose.runtime.compositionLocalOf<FocusRequester?> 
 fun Modifier.leftTo(row: FocusRequester?): Modifier = if (row == null) this else focusProperties { left = row }
 
 @Composable
-fun ToggleRow(label: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, tag: String? = null, caption: String? = null, icon: ImageVector? = null) {
+fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String? = null,
+    caption: String? = null,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
     val badge = icon ?: LocalRowIcon.current(tag)
+    val touch = app.tiviate.ui.LocalFormFactor.current != app.tiviate.ui.FormFactor.TV
+    val stateText = if (checked) t("On") else t("Off")
     FocusSurface(
-        onClick = onToggle,
-        modifier = modifier.focusIfTarget(tag).leftTo(LocalRowLeft.current).fillMaxWidth().heightIn(min = 56.dp).layoutId(GroupedRow).then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        onClick = { if (enabled) onToggle() },
+        modifier = modifier
+            .focusIfTarget(tag)
+            .leftTo(LocalRowLeft.current)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .semantics {
+                role = Role.Switch
+                stateDescription = stateText
+            }
+            .layoutId(GroupedRow)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
         shape = Tokens.RowShape,
-        scale = 1.01f,
+        scale = if (touch) 1f else 1.01f,
         container = Color.Transparent,
         focusedContainer = Color.White.copy(alpha = 0.10f),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             badge?.let { RowIcon(it) }
             RowText(label, caption, Modifier.weight(1f))
-            Switch(checked, Modifier.semantics { stateDescription = if (checked) t("On") else t("Off") })
+            Switch(checked, enabled = enabled)
         }
     }
 }
@@ -379,7 +433,7 @@ val LocalRowIcon = androidx.compose.runtime.staticCompositionLocalOf<(String?) -
 /** A row's icon in BitChord's minimal monochrome style (red for destructive rows). */
 @Composable
 fun RowIcon(icon: ImageVector, danger: Boolean = false) {
-    val tint = if (danger) Tokens.Danger else Color.White.copy(alpha = 0.90f)
+    val tint = if (danger) Tokens.Danger else Tokens.Text.copy(alpha = 0.90f)
     Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
     }
@@ -396,15 +450,16 @@ fun RowText(label: String, caption: String?, modifier: Modifier = Modifier, colo
 
 /** Pill toggle switch: accent-gradient track when on, neutral dark track when off, white circular knob. */
 @Composable
-fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
+fun Switch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val knobX by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 3.dp, Tokens.motion(), label = "switch")
     val darkKnob = checked && Tokens.Cyan.luminance() > 0.72f
     Box(
         modifier
             .size(width = 50.dp, height = 30.dp)
+            .alpha(if (enabled) 1f else 0.5f)
             .then(
                 if (checked) Modifier.background(Tokens.BrandGradient, Tokens.PillShape)
-                else Modifier.background(Color(0xFF2C2C2E), Tokens.PillShape),
+                else Modifier.background(Tokens.SwitchOffTrack, Tokens.PillShape),
             ),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -412,7 +467,7 @@ fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
             Modifier
                 .offset(x = knobX)
                 .size(24.dp)
-                .background(if (darkKnob) Color(0xFF111111) else Color.White, androidx.compose.foundation.shape.CircleShape),
+                .background(if (darkKnob) Tokens.SwitchDarkKnob else Color.White, androidx.compose.foundation.shape.CircleShape),
         )
     }
 }

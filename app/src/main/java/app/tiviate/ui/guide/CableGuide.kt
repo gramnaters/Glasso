@@ -159,14 +159,14 @@ internal fun CableProgrammeBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (recorded && !empty) Icon(Icons.Rounded.FiberManualRecord, contentDescription = t("Recording scheduled"), tint = Color(0xFFFF5A6E), modifier = Modifier.size(12.dp).testTag("programme_recording"))
+            if (recorded && !empty) Icon(Icons.Rounded.FiberManualRecord, contentDescription = t("Recording scheduled"), tint = Tokens.Danger, modifier = Modifier.size(12.dp).testTag("programme_recording"))
             if (replay || reminded) {
                 Icon(
                     if (replay) Icons.Rounded.History else Icons.Rounded.Notifications,
-                    contentDescription = if (replay) t("Catch-up") else t("Reminder set"), tint = CableStyle.Label, modifier = Modifier.size(14.dp),
+                    contentDescription = if (replay) t("Catch-up") else t("Reminder set"), tint = if (focused) Color.White else CableStyle.Label, modifier = Modifier.size(14.dp),
                 )
             }
-            if (isNew && !empty) Text(t("New").uppercase(), maxLines = 1, style = CableStyle.text(11, FontWeight.Medium, CableStyle.Label), modifier = Modifier.testTag("programme_new"))
+            if (isNew && !empty) Text(t("New").uppercase(), maxLines = 1, style = CableStyle.text(11, FontWeight.Medium, if (focused) Color.White else CableStyle.Label), modifier = Modifier.testTag("programme_new"))
             Text(title, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, style = CableStyle.text(if (empty) 14 else 18))
         }
     }

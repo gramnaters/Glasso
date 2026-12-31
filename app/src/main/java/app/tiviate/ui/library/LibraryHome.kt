@@ -175,7 +175,7 @@ fun LibraryScreen() {
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .nuvioBackdropSource(libraryGlass)
+                    .then(if (app.tiviate.ui.LocalFormFactor.current == app.tiviate.ui.FormFactor.PHONE) Modifier.nuvioBackdropSource(libraryGlass) else Modifier)
                     .padding(horizontal = Tokens.SafeMargin)
                     .padding(top = Tokens.SafeMargin),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -373,7 +373,8 @@ private fun HomeRows(
     val favorites by remember(pid, series, saved) { if (saved) flowOf(emptyList()) else if (series) vod.markedSeries(pid, LibraryRepository.FAVORITE) else vod.markedMovies(pid, LibraryRepository.FAVORITE) }.collectAsStateWithLifecycle(emptyList())
     val categories by remember(pid, series) { if (series) vod.seriesCategories(pid) else vod.movieCategories(pid) }.collectAsStateWithLifecycle(null)
     val heroSeries by remember(pid, series) { if (series) vod.heroSeries(pid, 6) else flowOf(emptyList()) }.collectAsStateWithLifecycle(emptyList())
-    val newEpisodes by remember(pid) { newEpisodesOf(graph, pid) }.collectAsStateWithLifecycle(emptyList())
+    val newEpisodesList by remember(pid) { newEpisodesOf(graph, pid) }.collectAsStateWithLifecycle(emptyList())
+    val newEpisodes = remember(newEpisodesList) { newEpisodesList.toSet() }
     val resumeHere = remember(resume, series, saved) { if (saved) resume else resume.filter { (it.progress.seriesId != null) == series } }
     // With a TMDB key: today's most watched that this playlist has, and more like the title watched last (not on My list's tab).
     val services by remember { graph.meta.services }.collectAsStateWithLifecycle(emptySet())
@@ -667,7 +668,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
 /** A row of posters with its name; the last card opens all of them ([showAll], when there are more). */
 @Composable
 private fun TitleRow(
-    pid: Long, name: String, key: String, titles: List<Any>, card: Dp, newEpisodes: List<Long>, onHighlight: (Any) -> Unit, ranked: Boolean = false,
+    pid: Long, name: String, key: String, titles: List<Any>, card: Dp, newEpisodes: Set<Long>, onHighlight: (Any) -> Unit, ranked: Boolean = false,
     showAll: (() -> Unit)?,
 ) {
     val nav = LocalNavigator.current
@@ -713,7 +714,7 @@ private fun TitleRow(
 
 /** Continue watching: wide cards with the picture, the title and how much is left, or a series' next episode. Hold OK: [onHold]. */
 @Composable
-private fun ResumeRow(pid: Long, resume: List<Resume>, cardWidth: Dp, newEpisodes: List<Long>, onHold: (Resume) -> Unit) {
+private fun ResumeRow(pid: Long, resume: List<Resume>, cardWidth: Dp, newEpisodes: Set<Long>, onHold: (Resume) -> Unit) {
     val graph = LocalGraph.current
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()

@@ -53,6 +53,7 @@ internal fun TrackerConnectDialog(tracker: Tracker, onClose: () -> Unit) {
     val context = LocalContext.current
     var code by remember { mutableStateOf<DeviceCode?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var openError by remember { mutableStateOf<String?>(null) }
     var left by remember { mutableLongStateOf(0L) }
     var attempt by remember { mutableIntStateOf(0) }
     val cancel = remember { FocusRequester() }
@@ -60,6 +61,7 @@ internal fun TrackerConnectDialog(tracker: Tracker, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     LaunchedEffect(tracker, attempt) {
         problem = null
+        openError = null
         code = null
         val c = try {
             graph.trackers.start(tracker)
@@ -90,12 +92,16 @@ internal fun TrackerConnectDialog(tracker: Tracker, onClose: () -> Unit) {
         code = null
     }
     code?.let { c -> LaunchedEffect(c) { while (true) { left = (c.expiresAtMs - System.currentTimeMillis()).coerceAtLeast(0); delay(1_000) } } }
+    val formFactor = LocalFormFactor.current
     DialogFrame(tf("Connect %s", tracker.label), "tracker_connect", width = 720, onDismiss = onClose) {
         val body = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize)
         val c = code
         when {
-            problem != null -> Text(problem.orEmpty(), Modifier.testTag("tracker_connect_problem"), style = body)
-            c == null -> Text(t("Asking for a code…"), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+            problem != null -> Text(problem.orEmpty(), Modifier.testTag("tracker_connect_problem"), style = body.copy(color = Tokens.Danger))
+            c == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                app.tiviate.ui.components.Spinner(22.dp)
+                Text(t("Asking for a code…"), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+            }
             else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 QrImage(c.qrUrl, 168.dp, Modifier.testTag("tracker_connect_qr"))
                 Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -108,11 +114,16 @@ internal fun TrackerConnectDialog(tracker: Tracker, onClose: () -> Unit) {
                 }
             }
         }
+        openError?.let {
+            Text(it, style = TextStyle(color = Tokens.Danger, fontSize = Tokens.CaptionSize))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (problem != null) ActionButton(t("Try again"), { attempt++ }, primary = true, tag = "tracker_connect_retry")
             // A phone or tablet can open the page itself; sign in there and come back.
-            if (c != null && LocalFormFactor.current != FormFactor.TV) ActionButton(t("Open the page"), {
+            if (c != null && formFactor != FormFactor.TV) ActionButton(t("Open the page"), {
+                openError = null
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(c.qrUrl))) }
+                    .onFailure { openError = t("No app on this device can open this link.") }
             }, primary = true, tag = "tracker_connect_open")
             ActionButton(t("Cancel"), onClose, Modifier.focusRequester(cancel), tag = "tracker_connect_cancel")
         }

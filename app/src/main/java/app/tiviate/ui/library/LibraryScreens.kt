@@ -1,13 +1,28 @@
 package app.tiviate.ui.library
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import app.tiviate.ui.components.ActionButton
 import app.tiviate.ui.components.ListFocusRoom
+import app.tiviate.ui.components.SkeletonBlock
+import app.tiviate.ui.components.Spinner
 import app.tiviate.ui.components.roomForFocus
 import app.tiviate.ui.components.FocusRoom
+import app.tiviate.ui.components.usesBottomSheets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,10 +60,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.tiviate.core.xtream.XtreamDetails
 import app.tiviate.data.AppSettings
@@ -67,34 +84,48 @@ import app.tiviate.ui.glass.nuvioBackdropSource
 import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.phone.PhoneBottomBar
 import app.tiviate.ui.phone.PhoneTab
+import app.tiviate.ui.player.Choice
+import app.tiviate.ui.player.ChoiceDialog
 import app.tiviate.ui.player.focusSoon
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
 import app.tiviate.ui.theme.Tokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * "Show all" of a row: every film or series of a group (or all of them, or the most recently added films), as a
  * poster grid with group chips; on the TV, what the highlighted title is about beside it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryAllScreen(series: Boolean, category: String?, all: Boolean, newestFirst: Boolean = false) {
     val graph = LocalGraph.current
     val nav = LocalNavigator.current
-    val phone = LocalFormFactor.current == FormFactor.PHONE
+    val phone = usesBottomSheets()
     val settings by graph.settings.screenSettings.collectAsStateWithLifecycle(AppSettings())
     val shownPid by remember(settings.activePlaylistId) { graph.library.libraryPlaylist(settings.activePlaylistId) }.collectAsStateWithLifecycle(-1L)
-    // -1: not looked up yet; null: no playlist has films, so the one in use (its tabs say they're empty, and why).
-    val pid = (if (shownPid == -1L) return else shownPid) ?: settings.activePlaylistId ?: return
+    if (shownPid == -1L) {
+        Box(Modifier.fillMaxSize().testTag("library_all_screen"), contentAlignment = Alignment.Center) { Spinner(36.dp) }
+        return
+    }
+    // null: no playlist has films, so the one in use (its tabs say they're empty, and why).
+    val pid = shownPid ?: settings.activePlaylistId ?: run {
+        Box(Modifier.fillMaxSize().padding(if (phone) 16.dp else Tokens.SafeMargin).testTag("library_all_screen"), contentAlignment = Alignment.Center) {
+            Text(t("No playlist selected."), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+        }
+        return
+    }
     val libraryGlass = app.tiviate.ui.glass.rememberNuvioBackdrop()
     var chosen by rememberSaveable { mutableStateOf(category) }
     var everything by rememberSaveable { mutableStateOf(all) }
     var sort by rememberSaveable { mutableStateOf(if (newestFirst) VodSort.NEWEST else VodSort.PROVIDER) }
+    var pickingSort by remember { mutableStateOf(false) }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     val categories by remember(pid, series) { if (series) graph.db.vod().seriesCategories(pid) else graph.db.vod().movieCategories(pid) }
         .collectAsStateWithLifecycle(emptyList())
     // Series genres, most common first ("Drama, Crime" counts for both).
-    val genreValues by remember(pid, series) { if (series) graph.db.vod().seriesGenreValues(pid) else kotlinx.coroutines.flow.flowOf(emptyList()) }
+    val genreValues by remember(pid, series) { if (series) graph.db.vod().seriesGenreValues(pid) else flowOf(emptyList()) }
         .collectAsStateWithLifecycle(emptyList())
     val genres = remember(genreValues) {
         genreValues.flatMap { it.split(',', '/', '|') }.map { it.trim() }.filter { it.isNotEmpty() }
@@ -103,52 +134,81 @@ fun LibraryAllScreen(series: Boolean, category: String?, all: Boolean, newestFir
     val sortNames = listOf(t("As listed"), t("Newest"), t("A–Z"), t("Rating"))
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusSoon(first) }
+    val hMargin = if (phone) 16.dp else Tokens.SafeMargin
+    val backLabel = t("Back")
     androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides libraryGlass) {
-    Column(Modifier.fillMaxSize().testTag("library_all_screen")) {
+    Box(Modifier.fillMaxSize().testTag("library_all_screen")) {
         Column(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .nuvioBackdropSource(libraryGlass)
-                .padding(horizontal = Tokens.SafeMargin)
-                .padding(top = Tokens.SafeMargin),
+                .fillMaxSize()
+                .then(if (phone) Modifier.nuvioBackdropSource(libraryGlass) else Modifier)
+                .padding(horizontal = hMargin)
+                .padding(top = if (phone) 16.dp else Tokens.SafeMargin),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!phone) Box(Modifier.size(46.dp).background(Tokens.Cyan.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    androidx.tv.material3.Icon(
-                        if (series) androidx.compose.material.icons.Icons.Rounded.Tv else androidx.compose.material.icons.Icons.Rounded.Movie,
-                        contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(24.dp),
-                    )
+                if (phone) {
+                    FocusSurface(
+                        onClick = { nav.back() },
+                        modifier = Modifier.size(48.dp).testTag("library_all_back").semantics { contentDescription = backLabel },
+                        container = Tokens.Surface, shape = CircleShape, scale = 1f,
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(22.dp))
+                    }
+                } else {
+                    Box(Modifier.size(46.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (series) Icons.Rounded.Tv else Icons.Rounded.Movie,
+                            contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
                 Text(
                     if (everything) (if (series) t("Series") else t("Movies")) else chosen ?: t("Other"),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                     style = TextStyle(color = Tokens.Text, fontSize = if (phone) Tokens.TitleSize else 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
                 )
             }
             LazyRow(Modifier.roomForFocus(), contentPadding = FocusRoom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = "sort") { Chip(tf("Sort: %s", sortNames[sort]), sort != VodSort.PROVIDER, "library_sort") { sort = (sort + 1) % sortNames.size } }
-                item(key = "all") {
+                item(key = "sort", contentType = "chip") {
+                    Chip(tf("Sort: %s", sortNames[sort]), sort != VodSort.PROVIDER, "library_sort") { pickingSort = true }
+                }
+                item(key = "all", contentType = "chip") {
                     Chip(t("All"), everything && sort != VodSort.NEWEST, "library_cat_all", Modifier.focusRequester(first)) {
                         everything = true; chosen = null; if (sort == VodSort.NEWEST) sort = VodSort.PROVIDER
                     }
                 }
-                item(key = "manage") { Chip(t("Manage groups"), false, "library_manage_groups") { nav.push(Screen.ManageLibraryGroups(pid, series)) } }
-                if (!series) item(key = "recent") { Chip(t("Recently added"), everything && sort == VodSort.NEWEST, "library_cat_recent") { everything = true; chosen = null; sort = VodSort.NEWEST } }
-                items(categories, key = { "c:" + it.name }) { c ->
+                item(key = "manage", contentType = "chip") { Chip(t("Manage groups"), false, "library_manage_groups") { nav.push(Screen.ManageLibraryGroups(pid, series)) } }
+                if (!series) item(key = "recent", contentType = "chip") { Chip(t("Recently added"), everything && sort == VodSort.NEWEST, "library_cat_recent") { everything = true; chosen = null; sort = VodSort.NEWEST } }
+                items(categories, key = { "c:" + it.name }, contentType = { "chip" }) { c ->
                     Chip("${c.name ?: t("Other")}  ${c.count}", !everything && chosen == c.name, "library_cat_${c.name}") { everything = false; chosen = c.name }
                 }
             }
             if (series && genres.isNotEmpty()) {
                 LazyRow(Modifier.roomForFocus(), contentPadding = FocusRoom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item(key = "any") { Chip(t("Every genre"), genre == null, "library_genre_any") { genre = null } }
-                    items(genres, key = { "g:$it" }) { g -> Chip(g, genre == g, "library_genre_$g") { genre = if (genre == g) null else g } }
+                    item(key = "any", contentType = "chip") { Chip(t("Every genre"), genre == null, "library_genre_any") { genre = null } }
+                    items(genres, key = { "g:$it" }, contentType = { "chip" }) { g -> Chip(g, genre == g, "library_genre_$g") { genre = if (genre == g) null else g } }
                 }
             }
             LibraryGrid(pid, series, everything, chosen, search = "", sort = sort, genre = genre, modifier = Modifier.weight(1f))
         }
-        if (phone) PhoneBottomBar(if (series) PhoneTab.SERIES else PhoneTab.LIBRARY)
+        if (phone && !WindowInsets.isImeVisible) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                PhoneBottomBar(if (series) PhoneTab.SERIES else PhoneTab.LIBRARY)
+            }
+        }
+        if (pickingSort) {
+            ChoiceDialog(
+                t("Sort"),
+                sortNames.mapIndexed { idx, name ->
+                    Choice(name, idx == sort) { sort = idx; pickingSort = false }
+                },
+                tag = "library_sort_dialog",
+                onDismiss = { pickingSort = false },
+            )
+            BackHandler { pickingSort = false }
+        }
     }
     }
 }
@@ -162,10 +222,22 @@ internal fun LibraryGrid(
     val graph = LocalGraph.current
     val nav = LocalNavigator.current
     val tv = LocalFormFactor.current == FormFactor.TV
-    val phone = LocalFormFactor.current == FormFactor.PHONE
-    val movies = remember(pid, all, category, search, sort) { Pager(PagingConfig(pageSize = 60)) { graph.db.vod().movies(pid, all, category, search, sort) }.flow }.collectAsLazyPagingItems()
-    val shows = remember(pid, all, category, search, sort, genre) { Pager(PagingConfig(pageSize = 60)) { graph.db.vod().series(pid, all, category, search, sort, genre) }.flow }.collectAsLazyPagingItems()
-    val newEpisodes by remember(pid) { newEpisodesOf(graph, pid) }.collectAsStateWithLifecycle(emptyList())
+    val phone = usesBottomSheets()
+    // Collect ONLY the active Paging flow so the hidden tab's query is never launched.
+    val movies = if (!series) {
+        remember(pid, all, category, search, sort) {
+            Pager(PagingConfig(pageSize = 60)) { graph.db.vod().movies(pid, all, category, search, sort) }.flow
+        }.collectAsLazyPagingItems()
+    } else null
+    val shows = if (series) {
+        remember(pid, all, category, search, sort, genre) {
+            Pager(PagingConfig(pageSize = 60)) { graph.db.vod().series(pid, all, category, search, sort, genre) }.flow
+        }.collectAsLazyPagingItems()
+    } else null
+    val newEpisodesList by remember(pid, series) {
+        if (series) newEpisodesOf(graph, pid) else flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    val newEpisodes = remember(newEpisodesList) { newEpisodesList.toSet() }
     // The highlighted poster (a film or a series) and the films' details, fetched once each.
     var highlighted by remember { mutableStateOf<Any?>(null) }
     val filmDetails = remember(pid) { mutableStateMapOf<Long, XtreamDetails>() }
@@ -178,17 +250,26 @@ internal fun LibraryGrid(
         filmDetails[id] = graph.library.movieDetails(playlist, id)
     }
     fun focusOn(item: Any?) = { focused: Boolean -> if (focused) highlighted = item else if (highlighted == item) highlighted = null }
+    val count = shows?.itemCount ?: movies?.itemCount ?: 0
+    val refreshState = shows?.loadState?.refresh ?: movies?.loadState?.refresh
+    val loading = refreshState is LoadState.Loading
+    val failed = refreshState is LoadState.Error
+    // A new search, nothing found yet: still looking, not yet "no titles" (the field shows its spinner). Only with
+    // nothing shown: the database's writes (a sync) reload the list too, and the results stay meanwhile.
+    val searching = search.isNotEmpty() && count == 0 && loading
+    LaunchedEffect(searching) { onSearching(searching) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val count = if (series) shows.itemCount else movies.itemCount
-        // A new search, nothing found yet: still looking, not yet "no titles" (the field shows its spinner). Only with
-        // nothing shown: the database's writes (a sync) reload the list too, and the results stay meanwhile.
-        val searching = search.isNotEmpty() && count == 0 &&
-            (if (series) shows.loadState.refresh else movies.loadState.refresh) is androidx.paging.LoadState.Loading
-        LaunchedEffect(searching) { onSearching(searching) }
-        if (count == 0 && !searching) {
-            val empty = if (search.isNotEmpty()) t("No titles match this search.") else t("Nothing here yet. Movies and series load after the channels; check again in a minute.")
-            Text(empty, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+        when {
+            count == 0 && failed -> Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("Couldn't load titles."), modifier = Modifier.testTag("library_grid_error"), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.BodySize))
+                ActionButton(t("Try again"), { shows?.retry() ?: movies?.retry() }, tag = "library_grid_retry")
+            }
+            count == 0 && !loading -> {
+                val empty = if (search.isNotEmpty()) t("No titles match this search.") else t("Nothing here yet. Movies and series load after the channels; check again in a minute.")
+                Text(empty, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+            }
         }
+        val gridPadding = if (phone) PaddingValues(top = 8.dp, bottom = 104.dp) else ListFocusRoom
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             LazyVerticalGrid(
                 // Posters stay shorter than the grid, so a highlighted one never needs to scroll itself into view.
@@ -196,17 +277,21 @@ internal fun LibraryGrid(
                 modifier = Modifier.weight(1f).testTag("library_grid"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = ListFocusRoom,
+                contentPadding = gridPadding,
             ) {
-                if (series) {
-                    items(shows.itemCount, key = shows.itemKey { "s${it.seriesId}" }) { i ->
+                if (count == 0 && loading) {
+                    items(12, key = { "skel_$it" }, contentType = { "skeleton" }) {
+                        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(14.dp))
+                    }
+                } else if (series && shows != null) {
+                    items(shows.itemCount, key = shows.itemKey { "s${it.seriesId}" }, contentType = { "series_poster" }) { i ->
                         val s = shows[i]
                         PosterCard(s?.name.orEmpty(), s?.cover, "library_item_$i", focusOn(s), newTag = s?.seriesId?.takeIf { it in newEpisodes }?.let { "library_new_$it" }) {
                             s?.let { nav.push(Screen.SeriesDetails(pid, it.seriesId)) }
                         }
                     }
-                } else {
-                    items(movies.itemCount, key = movies.itemKey { "m${it.streamId}" }) { i ->
+                } else if (movies != null) {
+                    items(movies.itemCount, key = movies.itemKey { "m${it.streamId}" }, contentType = { "movie_poster" }) { i ->
                         val m = movies[i]
                         PosterCard(m?.name.orEmpty(), m?.poster, "library_item_$i", focusOn(m)) { m?.let { nav.push(Screen.MovieDetails(pid, it.streamId)) } }
                     }
@@ -221,7 +306,7 @@ internal fun LibraryGrid(
 internal fun SearchField(query: String, busy: Boolean = false, onChange: (String) -> Unit) =
     TvTextField(
         "", query, onChange, tag = "library_search", hint = t("Film or series name…"), keyboardType = KeyboardType.Text,
-        clearable = true, pill = true, leadingIcon = androidx.compose.material.icons.Icons.Rounded.Search, busy = busy,
+        clearable = true, pill = true, pasteable = false, leadingIcon = Icons.Rounded.Search, busy = busy,
     )
 
 /** What the highlighted film or series is about (TV): name, year, genre, rating and the description. */
@@ -286,7 +371,7 @@ internal fun Chip(label: String, selected: Boolean, tag: String, modifier: Modif
         onClick = onClick,
         modifier = modifier
             .testTag(tag)
-            .nuvioCardGlass(Tokens.PillShape, tint = glassTint, fallback = glassFallback, blurRadius = 16.dp),
+            .nuvioCardGlass(Tokens.PillShape, tint = glassTint, fallback = glassFallback, blurRadius = 16.dp, allowLiveLens = false),
         shape = Tokens.PillShape,
         scale = 1.04f,
         container = Color.Transparent,

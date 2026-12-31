@@ -236,8 +236,11 @@ internal fun TeamLogo(logo: String?, short: String, size: androidx.compose.ui.un
         if (logo == null || failed) {
             Text(short.filter { it.isLetterOrDigit() }.take(3).uppercase(), maxLines = 1, style = TextStyle(color = Tokens.Text, fontSize = (size.value * 0.3f).sp, fontWeight = FontWeight.ExtraBold))
         } else {
+            val ctx = coil3.compose.LocalPlatformContext.current
+            val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
+            val req = remember(logo, px, ctx) { coil3.request.ImageRequest.Builder(ctx).data(logo).size(px).build() }
             coil3.compose.AsyncImage(
-                model = logo, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                model = req, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().padding(size * 0.14f), onError = { failed = true },
             )
         }

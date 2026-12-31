@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,28 +39,22 @@ import dev.chrisbanes.haze.hazeEffect
  * falling from the top, rim lit from outside (brighter at the rounded ends), dark bevel just inside
  * it and a soft shadow below.
  */
-private val GlassFill = Brush.verticalGradient(
-    listOf(Color(0xFF2C2D34).copy(alpha = 0.30f), Color(0xFF111216).copy(alpha = 0.42f)),
-)
-private val GlassSheen = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
-)
 
 /** Shared HazeState provided by screens that float the frosted glass navigation capsule over scrolling content. */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /** Real GPU backdrop blur style mirroring Morphe's GlassBackdrop.java (vivid smoky frost). */
 val MorpheHazeStyle = HazeStyle(
-    backgroundColor = Color(0xFF111216),
-    tints = listOf(HazeTint(Color(0xFF24252D).copy(alpha = 0.30f))),
+    backgroundColor = Tokens.Surface,
+    tints = listOf(HazeTint(Tokens.Raised.copy(alpha = 0.30f))),
     blurRadius = 26.dp,
     noiseFactor = 0.04f,
 )
 
 /** The Home sheet blurs the list/page copy behind its translucent Morphe-style tint. */
 val MorphePanelHazeStyle = HazeStyle(
-    backgroundColor = Color(0xFF0B1018),
-    tints = listOf(HazeTint(Color(0xFF151922).copy(alpha = 0.20f))),
+    backgroundColor = Tokens.Background,
+    tints = listOf(HazeTint(Tokens.Surface.copy(alpha = 0.20f))),
     blurRadius = 30.dp,
     noiseFactor = 0.05f,
 )
@@ -74,35 +67,40 @@ fun Modifier.morpheHaze(state: HazeState?, style: HazeStyle = MorpheHazeStyle): 
 val LocalGlassPanel = staticCompositionLocalOf { false }
 
 /**
- * The bottom panel on phone Home (channels, guide, programmes): Morphe's rounded glass sheet. Haze supplies
- * the real GPU blur of the scrolling content/page copy; the gradient is only the smoked tint, kept translucent
- * so the blur and rim read as glass instead of an opaque card.
+ * The bottom panel on phone Home (channels, guide, programmes): Morphe's rounded glass sheet.
+ * Avoids attaching Haze over descendant hazeSource lists (which creates a self-sampling feedback
+ * loop) and uses a translucent Tokens-derived glass gradient, sheen, and specular rim instead.
  */
 @Composable
 fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val shape: Shape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
-    val haze = LocalHazeState.current
     val glassEnabled = ThemeState.glassUiEnabled
     val liquidEnabled = ThemeState.liquidGlassEnabled
     val glassStyle = ThemeState.glassStyle
+    val transparencyFactor = 1f - ThemeState.transparency / 100f
     val alphaScale = when (glassStyle) {
         app.tiviate.data.GlassStyle.DARK -> 1.35f
         app.tiviate.data.GlassStyle.BALANCED -> 1.0f
         app.tiviate.data.GlassStyle.VIVID -> 0.82f
     }
-    val fill = remember(glassStyle) {
+    val surface = Tokens.Surface
+    val raised = Tokens.Raised
+    val background = Tokens.Background
+    val outline = Tokens.Outline
+    val fill = remember(glassStyle, surface, raised, background, transparencyFactor) {
         Brush.verticalGradient(
             listOf(
-                Color(0xFF2A3040).copy(alpha = (0.22f * alphaScale).coerceAtMost(1f)),
-                Color(0xFF0B0E16).copy(alpha = (0.46f * alphaScale).coerceAtMost(1f)),
+                androidx.compose.ui.graphics.lerp(raised, Color.White, 0.04f)
+                    .copy(alpha = (0.42f * alphaScale * transparencyFactor).coerceIn(0.20f, 0.92f)),
+                background.copy(alpha = (0.64f * alphaScale * transparencyFactor).coerceIn(0.32f, 0.96f)),
             ),
         )
     }
-    val staticFill = remember(glassStyle) {
+    val staticFill = remember(glassStyle, surface, raised, background, transparencyFactor) {
         Brush.verticalGradient(
             listOf(
-                Color(0xFF1B2434).copy(alpha = (0.82f * alphaScale).coerceAtMost(1f)),
-                Color(0xFF0B101A).copy(alpha = (0.90f * alphaScale).coerceAtMost(1f)),
+                raised.copy(alpha = (0.86f * alphaScale * transparencyFactor).coerceIn(0.38f, 0.96f)),
+                background.copy(alpha = (0.94f * alphaScale * transparencyFactor).coerceIn(0.45f, 0.98f)),
             ),
         )
     }
@@ -115,13 +113,14 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     }
     val rim = remember {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)),
+            listOf(Tokens.GlassRim, Color.White.copy(alpha = 0.05f)),
         )
     }
     if (!glassEnabled) {
-        return this.clip(shape).background(Tokens.Surface, shape).border(1.dp, Tokens.Outline.copy(alpha = 0.7f), shape)
+        return this.clip(shape).background(surface, shape).border(1.dp, outline.copy(alpha = 0.7f), shape)
     }
-    if (!liquidEnabled) {
+    val apiSupportsLive = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    if (!liquidEnabled || !apiSupportsLive) {
         return this
             .clip(shape)
             .background(staticFill, shape)
@@ -130,7 +129,6 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     }
     return this
         .clip(shape)
-        .morpheHaze(haze, MorphePanelHazeStyle)
         .background(fill, shape)
         .background(sheen, shape)
         .border(1.dp, rim, shape)

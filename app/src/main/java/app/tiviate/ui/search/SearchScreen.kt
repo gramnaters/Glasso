@@ -1,5 +1,7 @@
 package app.tiviate.ui.search
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import androidx.compose.material.icons.rounded.AutoAwesome
 import app.tiviate.ui.player.tryFocus
 import androidx.compose.foundation.layout.isImeVisible
@@ -235,7 +237,7 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
     // A kids profile (Settings → Profiles): channels of its groups only, no films or series.
     val kids by graph.profiles.kidsOn.collectAsStateWithLifecycle(false)
     // Not in a kids profile, nor with Ask Tiviate's buttons turned off (GitHub #200).
-    val askShown = !kids && graph.settings.screenSettings.map { it.assistantShown }.collectAsStateWithLifecycle(true).value
+    val askShown = !kids && remember(graph) { graph.settings.screenSettings.map { it.assistantShown }.distinctUntilChanged() }.collectAsStateWithLifecycle(true).value
     LaunchedEffect(text, searchSettings.searchFavoritesFirst, searchSettings.searchLibrary, searchSettings.searchDetails, kids) {
         searching = text.isNotBlank()
         delay(300) // debounce typing
@@ -578,7 +580,7 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
             // While a dialog is open, the cards behind it can't take the focus.
             .focusProperties { onEnter = { if (choosing != null || choosingGame != null || menu != null || upcoming != null) cancelFocusChange() } }.focusGroup(),
     ) {
-    Column(Modifier.weight(1f).fillMaxWidth().nuvioBackdropSource(searchGlass)) {
+    Column(Modifier.weight(1f).fillMaxWidth().then(if (app.tiviate.ui.LocalFormFactor.current == app.tiviate.ui.FormFactor.PHONE) Modifier.nuvioBackdropSource(searchGlass) else Modifier)) {
     if (phone && current != null) {
         VideoSlot(app.tiviate.data.DisplayMode.FIT, 100, Modifier.fillMaxWidth().heightIn(max = 280.dp).aspectRatio(16f / 9f).testTag("search_video"), onBounds = { videoRect = it })
     }
@@ -909,8 +911,9 @@ fun SearchScreen(sports: Boolean = false, radar: Boolean = false) {
     }
     // Over the screen, so it shows however far down the rows go.
     toast?.let {
+        val toastBottom = if (phone && !sports && !radar) 100.dp else 24.dp
         Text(
-            it, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Tokens.Raised, Tokens.PillShape)
+            it, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = toastBottom).background(Tokens.Raised, Tokens.PillShape)
                 .padding(horizontal = 20.dp, vertical = 10.dp).testTag("search_toast"),
             style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.BodySize, fontWeight = FontWeight.Medium),
         )

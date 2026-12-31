@@ -145,7 +145,6 @@ fun OptionsPanel(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Transparent, 1f to Tokens.Scrim))
             .testTag("options_panel"),
         contentAlignment = Alignment.BottomStart,
     ) {

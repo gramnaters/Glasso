@@ -9,7 +9,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +70,7 @@ fun AppRoot() {
         ((nav.current == Screen.Player && !(phoneLayout && portrait)) || nav.current is Screen.VodPlayer || nav.current == Screen.MultiView)
     // "Show the status bar when the phone is upright" off (GitHub #73, Sofiane by email): hidden on every screen, kept hidden
     // after fullscreen video too (showing all bars on the way back brought it back).
-    val statusBar by remember { graph.settings.settings.map { it.statusBarUpright } }.collectAsState(true)
+    val statusBar by remember { graph.settings.settings.map { it.statusBarUpright } }.collectAsStateWithLifecycle(true)
     // The owner, 25 Dec: now and then the time and battery stayed over a film held sideways. The bars were hidden once, as
     // the player opened; whatever brought them back (Home and back, the notification shade, a call, an app on top, the
     // window losing focus) left them there. They are hidden again on every return and every turn of the screen.
@@ -219,20 +219,23 @@ fun AppRoot() {
     }
     CompositionLocalProvider(LocalNavigator provides nav, app.tiviate.ui.player.LocalVideoLayout provides videoLayout, LocalFormFactor provides formFactor) {
         val ambientGlass = rememberNuvioBackdrop()
-        CompositionLocalProvider(LocalNuvioAmbientBackdrop provides ambientGlass) {
+        val liveAmbient = app.tiviate.ui.theme.ThemeState.glassUiEnabled &&
+            app.tiviate.ui.theme.ThemeState.liquidGlassEnabled &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+        CompositionLocalProvider(LocalNuvioAmbientBackdrop provides if (liveAmbient) ambientGlass else null) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .nuvioBackdropSource(ambientGlass)
+                    .then(if (liveAmbient) Modifier.nuvioBackdropSource(ambientGlass) else Modifier)
                     .background(Tokens.Background),
             ) {
                 app.tiviate.ui.player.VideoHost(graph.player.engine)
             }
-            val playing by graph.player.engine.state.collectAsState()
+            val playing by graph.player.engine.state.collectAsStateWithLifecycle()
             app.tiviate.ui.player.KeepScreenOn((playing.channelKey != null && !playing.isPaused) || nav.current == Screen.MultiView)
             // "Keep the channel playing in Settings": Settings then draws its own background around a small picture.
-            val playInSettings by remember { graph.settings.screenSettings.map { it.playInSettings } }.collectAsState(false)
+            val playInSettings by remember { graph.settings.screenSettings.map { it.playInSettings } }.collectAsStateWithLifecycle(false)
             // Only the player, the guide, search and sports let the video show through; every other screen is opaque.
             val opaque = nav.current != Screen.Player && nav.current != Screen.Guide && nav.current != Screen.Search && nav.current != Screen.Sports && nav.current != Screen.Radar &&
                 nav.current !is Screen.VodPlayer && !(nav.current == Screen.Settings && playInSettings)
@@ -249,15 +252,15 @@ fun AppRoot() {
                 }
             }
             // Parental control: a locked channel waits for the PIN; locked Settings open only with it.
-            val appSettings by graph.settings.settings.collectAsState(initial = app.tiviate.data.AppSettings())
+            val appSettings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = app.tiviate.data.AppSettings())
             // "Media buttons change channel" (Settings → Remote control, GitHub #76).
             if (appSettings.mediaButtons) {
                 val playerVm: app.tiviate.ui.player.PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = app.tiviate.ui.player.PlayerViewModel.factory(graph))
-                val mediaChannel by graph.player.current.collectAsState()
+                val mediaChannel by graph.player.current.collectAsStateWithLifecycle()
                 app.tiviate.ui.player.MediaButtonsSession(channelName = mediaChannel?.name, onNext = { playerVm.zap(forward = true) }, onPrevious = { playerVm.zap(forward = false) }, onPlayPause = { playerVm.togglePause() })
             }
-            val pinRequest by graph.player.pinRequest.collectAsState()
-            val unlocked by graph.player.unlocked.collectAsState()
+            val pinRequest by graph.player.pinRequest.collectAsStateWithLifecycle()
+            val unlocked by graph.player.unlocked.collectAsStateWithLifecycle()
             // "Stay unlocked: Ask every time": back on the live screens, the PIN is needed again (Settings' own screens keep it).
             LaunchedEffect(nav.current) {
                 if (appSettings.unlockMinutes == app.tiviate.data.UNLOCK_EVERY_TIME && (nav.current == Screen.Player || nav.current == Screen.Guide)) graph.player.unlocked.value = false
@@ -268,15 +271,15 @@ fun AppRoot() {
                 if (unlocked && until > 0) { kotlinx.coroutines.delay((until - System.currentTimeMillis()).coerceAtLeast(0)); graph.player.unlocked.value = false }
             }
             // A kids profile (Settings → Profiles): only live TV, the guide, Search and Sports without the PIN.
-            val kids by graph.profiles.kidsOn.collectAsState(initial = false)
+            val kids by graph.profiles.kidsOn.collectAsStateWithLifecycle(initialValue = false)
             // With no PIN (forgotten and recovered) nothing could open it: the kids profile then asks nothing.
             val grownUpsOnly = kids && !unlocked && appSettings.pinHash != null && nav.current !in KIDS_SCREENS
             val settingsLocked = grownUpsOnly || (nav.current == Screen.Settings && appSettings.lockSettings && appSettings.pinHash != null && !unlocked)
-            val reminderDue by graph.reminderDue.collectAsState()
-            val restoreUri by graph.restoreRequest.collectAsState()
-            val restoreJson by graph.restoreJsonRequest.collectAsState()
+            val reminderDue by graph.reminderDue.collectAsStateWithLifecycle()
+            val restoreUri by graph.restoreRequest.collectAsStateWithLifecycle()
+            val restoreJson by graph.restoreJsonRequest.collectAsStateWithLifecycle()
             // Profiles: "Who's watching?" once when the player first shows (with two or more), and from the side menu.
-            val askProfile by graph.askProfile.collectAsState()
+            val askProfile by graph.askProfile.collectAsStateWithLifecycle()
             var askedAtStart by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(appSettings.profiles, nav.current) {
                 if (!askedAtStart && appSettings.profiles && nav.current == Screen.Player) {
@@ -374,7 +377,7 @@ fun AppRoot() {
             // opened again later they start fresh.
             val libraryStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             val keptStates = remember { mutableSetOf<String>() }
-            val openKeys = nav.entries.map { it.toString() }
+            val openKeys = remember(nav.entries.size, nav.current) { nav.entries.map { it.toString() }.toSet() }
             LaunchedEffect(openKeys) { keptStates.filter { it !in openKeys }.forEach { libraryStates.removeState(it); keptStates.remove(it) } }
             @Composable
             fun Kept(screen: Screen, content: @Composable () -> Unit) {
@@ -416,7 +419,7 @@ fun AppRoot() {
             }
             // The channel couldn't play and another playlist's copy took over: said once, when it starts playing
             // (fullscreen, the guide preview and the phone's Live screen alike).
-            val from by graph.player.playingFrom.collectAsState()
+            val from by graph.player.playingFrom.collectAsStateWithLifecycle()
             var told by remember { mutableStateOf<Long?>(null) }
             var toast by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(from?.channel?.id, playing.isPlaying) {

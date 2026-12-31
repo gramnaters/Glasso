@@ -130,13 +130,11 @@ fun PhoneHome() {
     var videoBottom by remember { mutableStateOf(0.dp) }
     var pickingPlaylist by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val hazeState = remember { HazeState() }
     val nuvioBackdrop = app.tiviate.ui.glass.rememberNuvioBackdrop()
     var searching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalSheetTop provides videoBottom,
-        LocalHazeState provides hazeState,
         app.tiviate.ui.glass.LocalNuvioBackdrop provides nuvioBackdrop,
     ) {
     Box(Modifier.fillMaxSize()) {
@@ -165,13 +163,21 @@ fun PhoneHome() {
                     onClick = { vm.ensurePlaying(autoplay = true) }, container = Color.Transparent, shape = Tokens.PillShape, scale = 1f,
                     modifier = Modifier.testTag("phone_play_last"),
                 ) { Icon(Icons.Rounded.PlayCircle, contentDescription = t("Play"), tint = Tokens.Text, modifier = Modifier.size(64.dp)) }
-                playback.issue != null -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(t(playback.issue!!.title), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
-                    app.tiviate.ui.components.ActionButton(t("Try again"), { graph.player.retry() })
+                playback.issue != null -> Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)).padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t(playback.issue!!.title), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
+                        playback.issue?.detail?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                        }
+                        app.tiviate.ui.components.ActionButton(t("Try again"), { graph.player.retry() })
+                    }
                 }
                 playback.isBuffering -> Spinner(40.dp)
             }
-            if (controls && playback.channelKey != null) {
+            if (controls && playback.channelKey != null && playback.issue == null) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -188,34 +194,34 @@ fun PhoneHome() {
                 ) {
                     // Secondary actions stay in the top corner, YouTube-style, instead of competing with transport.
                     Row(
-                        Modifier.align(Alignment.TopEnd).padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // GitHub #87: a frozen stream starts again without zapping away and back.
-                        RoundButton(Icons.Rounded.Refresh, t("Reload"), buttonSize = 48.dp, iconSize = 22.dp) { touched(); graph.player.retry() }
-                        RoundButton(Icons.Rounded.Tune, t("Options"), buttonSize = 48.dp, iconSize = 22.dp) {
+                        RoundButton(Icons.Rounded.Refresh, t("Reload"), buttonSize = 42.dp, iconSize = 20.dp) { touched(); graph.player.retry() }
+                        RoundButton(Icons.Rounded.Tune, t("Options"), buttonSize = 42.dp, iconSize = 20.dp) {
                             touched()
                             // The full player options (audio, subtitles, display, zoom, sleep…) as on TV, in fullscreen.
                             vm.open(app.tiviate.ui.player.Overlay.Options)
                             fullscreen()
                         }
-                        RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen"), buttonSize = 48.dp, iconSize = 22.dp) { touched(); fullscreen() }
+                        RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen"), buttonSize = 42.dp, iconSize = 20.dp) { touched(); fullscreen() }
                     }
                     Row(
-                        Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(30.dp),
+                        Modifier.align(Alignment.Center).padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RoundButton(Icons.Rounded.SkipPrevious, t("Previous channel"), buttonSize = 48.dp, iconSize = 25.dp) { touched(); vm.zap(forward = false) }
+                        RoundButton(Icons.Rounded.SkipPrevious, t("Previous channel"), buttonSize = 48.dp, iconSize = 24.dp) { touched(); vm.zap(forward = false) }
                         RoundButton(
                             if (playback.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                             if (playback.isPaused) t("Play") else t("Pause"),
-                            buttonSize = 66.dp,
-                            iconSize = 36.dp,
+                            buttonSize = 58.dp,
+                            iconSize = 32.dp,
                             primary = true,
                         ) { touched(); vm.togglePause() }
-                        RoundButton(Icons.Rounded.SkipNext, t("Next channel"), buttonSize = 48.dp, iconSize = 25.dp) { touched(); vm.zap(forward = true) }
+                        RoundButton(Icons.Rounded.SkipNext, t("Next channel"), buttonSize = 48.dp, iconSize = 24.dp) { touched(); vm.zap(forward = true) }
                     }
                 }
                 // Films and rewindable live channels: the seek bar along the bottom of the video. From the archive, its
@@ -255,7 +261,9 @@ fun PhoneHome() {
             }
         }
         fun picker(kind: app.tiviate.ui.player.PickerKind) = { phonePicker = kind }
-        val actions = if (playback.channelKey == null) emptyList() else listOfNotNull(
+        val barBottomPad = if (NavBarPrefs.mode == NavBarMode.CLASSIC) 68.dp else 96.dp
+        val hasPlayback = playback.channelKey != null
+        val actions = remember(hasPlayback, current?.stableKey, current?.streamUrl, current?.name) { if (!hasPlayback) emptyList() else listOfNotNull(
             ChannelAction(t("Audio"), "phone_action_audio", picker(app.tiviate.ui.player.PickerKind.AUDIO)),
             ChannelAction(t("Subtitles"), "phone_action_subtitles", picker(app.tiviate.ui.player.PickerKind.SUBTITLES)),
             ChannelAction(t("Subtitle sync"), "phone_action_subtitle_sync", picker(app.tiviate.ui.player.PickerKind.SUBTITLE_SYNC)),
@@ -269,7 +277,7 @@ fun PhoneHome() {
                     if (!app.tiviate.player.ExternalPlayer.open(context, c.streamUrl, c.name)) vm.showToast(t("No other video player is installed"))
                 }
             },
-        )
+        ) }
         if (searching) ChannelSearchBar(query, { query = it }, ::closeSearch) else ViewChips(view, leading = switcher, actions = actions) { searching = true }
         androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides app.tiviate.ui.theme.ThemeState.glassUiEnabled) {
         if (searching) {
@@ -291,8 +299,8 @@ fun PhoneHome() {
                         style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize),
                     )
                     LazyColumn(
-                        Modifier.fillMaxSize().hazeSource(state = hazeState).testTag("phone_channel_search_results"),
-                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
+                        Modifier.fillMaxSize().testTag("phone_channel_search_results"),
+                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = barBottomPad),
                     ) {
                         items(found.size, key = { found[it].id }) { i ->
                             val ch = found[i]
@@ -304,6 +312,9 @@ fun PhoneHome() {
                                 onLongClick = { sheet = SheetTarget(ch.playlistId, ch, category) },
                                 onLogoClick = { closeSearch(); PhoneHomeView.showProgrammes(ch) },
                             )
+                            if (i < found.lastIndex) {
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Tokens.Divider))
+                            }
                         }
                     }
                 }
@@ -311,9 +322,7 @@ fun PhoneHome() {
         } else if (view == PhoneView.GUIDE) {
             PhoneGuide(Modifier.weight(1f).fillMaxWidth(), embedded = true)
         } else if (view == PhoneView.PROGRAMMES) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides app.tiviate.ui.theme.ThemeState.glassUiEnabled) {
-                ThisChannel(vm, PhoneHomeView.programmesOf ?: current, current, playlist, settings, now, Modifier.weight(1f).fillMaxWidth())
-            }
+            ThisChannel(vm, PhoneHomeView.programmesOf ?: current, current, playlist, settings, now, barBottomPad, Modifier.weight(1f).fillMaxWidth())
         } else {
         GroupChips(
             all = remember(groups, playlists, playlist?.id, customGroups, settings.showAllChannels, settings.showFavoritesGroup, settings.showRecentGroup, settings.favoritesOnly, showCatchup, settings.allPlaylistsChannels) {
@@ -331,6 +340,7 @@ fun PhoneHome() {
             var prevIndex = 0
             var prevOffset = 0
             snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                .distinctUntilChanged()
                 .collect { (index, offset) ->
                     val scrollingDown = index > prevIndex || (index == prevIndex && offset > prevOffset + 24)
                     val scrollingUp = index < prevIndex || (index == prevIndex && offset < prevOffset - 16)
@@ -376,15 +386,23 @@ fun PhoneHome() {
         ) {
             // Tablets held upright have room for what's on next beside each channel.
             val wide = maxWidth >= 600.dp
+            val refreshState = channels.loadState.refresh
             if (channels.itemCount == 0) {
-                Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+                when (refreshState) {
+                    is androidx.paging.LoadState.Loading -> Spinner(36.dp, Modifier.align(Alignment.Center))
+                    is androidx.paging.LoadState.Error -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(t("Couldn't load channels"), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.BodySize))
+                        app.tiviate.ui.components.ActionButton(t("Retry"), { channels.retry() })
+                    }
+                    else -> Text(t("No channels here yet"), modifier = Modifier.align(Alignment.Center), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+                }
             }
             Column(Modifier.fillMaxSize()) {
                 PanelGrabber()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().hazeSource(state = hazeState).testTag("phone_channel_list"),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 92.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = barBottomPad),
                 ) {
                     items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
                         val ch = channels[index]
@@ -414,7 +432,9 @@ fun PhoneHome() {
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Color.White.copy(alpha = 0.08f)))
+                        if (index < channels.itemCount - 1) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Tokens.Divider))
+                        }
                     }
                 }
             }
@@ -444,7 +464,7 @@ fun PhoneHome() {
 @Composable
 private fun ThisChannel(
     vm: PlayerViewModel, channel: app.tiviate.data.db.ChannelEntity?, playing: app.tiviate.data.db.ChannelEntity?,
-    playlist: app.tiviate.data.db.PlaylistEntity?, settings: AppSettings, now: Long, modifier: Modifier,
+    playlist: app.tiviate.data.db.PlaylistEntity?, settings: AppSettings, now: Long, barBottomPad: androidx.compose.ui.unit.Dp, modifier: Modifier,
 ) {
     val graph = LocalGraph.current
     val context = LocalContext.current
@@ -475,10 +495,8 @@ private fun ThisChannel(
         app.tiviate.ui.guide.ChannelProgrammes(
             channel, programmes, now, selected = null, state = state, guessCatchup = settings.catchupGuess,
             descriptions = settings.guideDescriptions,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(bottom = if (NavBarPrefs.mode == NavBarMode.CLASSIC) 64.dp else 88.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = barBottomPad),
         ) { p ->
             val nowMs = System.currentTimeMillis()
             // What's on now on another channel (or after catch-up) plays at once; everything else, the programme
@@ -494,7 +512,7 @@ private fun ThisChannel(
             ProgrammeDetails(ch, block, now, onWatch = {
                 details = null
                 val aired = block.stopMs <= System.currentTimeMillis()
-                if (!aired || !graph.player.playCatchup(ch, playlist, block.programme?.title, block.startMs, block.stopMs)) vm.tune(ch)
+                if (!aired || !graph.player.playCatchup(ch, playlist, block.programme?.title, block.startMs, block.stopMs)) watchOrHandOver(context, graph.settings.latest, ch) { vm.tune(ch) }
             }, onClose = { details = null })
         }
     }
@@ -523,16 +541,19 @@ private fun NowStrip(vm: PlayerViewModel, now: Long, source: String? = null, des
         }
         archived?.let { a ->
             Text(a.title ?: t("Catch-up"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
-            Text(t("Catch-up") + "  ·  ${formatTime(a.startMs)} – ${formatTime(a.stopMs)}", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("Catch-up") + "  ·  ${formatTime(a.startMs)} – ${formatTime(a.stopMs)}", maxLines = 1, softWrap = false, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                ProgressLine(progressOf(a.startMs, a.stopMs, now), Modifier.weight(1f))
+            }
             return@Column
         }
         // Discussion #212: no title line for a channel with no guide linked at all (it never gets one).
         if (p != null || ch.epgRef != null) Text(p?.title ?: t("No programme information"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
         if (p != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${formatTime(p.startMs)} – ${formatTime(p.stopMs)}", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                Text("${formatTime(p.startMs)} – ${formatTime(p.stopMs)}", maxLines = 1, softWrap = false, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
                 ProgressLine(progressOf(p.startMs, p.stopMs, now), Modifier.weight(1f))
-                Text(tf("%d min left", minutesLeft(p.stopMs, now)), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                Text(tf("%d min left", minutesLeft(p.stopMs, now)), maxLines = 1, softWrap = false, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
             }
             // GitHub #146 (trmdi): phones showed a description only in a programme's details; the TV shows it under the list.
             if (descriptions) p.description?.takeIf { it.isNotBlank() }?.let {

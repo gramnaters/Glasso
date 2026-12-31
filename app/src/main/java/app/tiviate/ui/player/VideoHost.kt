@@ -1,5 +1,8 @@
 package app.tiviate.ui.player
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
 import kotlin.math.abs
 import app.tiviate.ui.theme.ThemeState
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +91,7 @@ fun VideoHost(engine: PlaybackEngine) {
     val playback by engine.state.collectAsStateWithLifecycle()
     // The video's surface type is one setting for every screen: the surface is shared, so guide preview
     // and fullscreen must agree on it or moving between them would rebuild it.
-    val settings by LocalGraph.current.settings.settings.collectAsStateWithLifecycle(app.tiviate.data.AppSettings())
+    val videoTextureView by remember { LocalGraph.current.settings.settings.map { it.videoTextureView }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     val density = LocalDensity.current
     // Guide preview ⇄ fullscreen: the picture glides between the two places (the surface itself never changes).
     val box = remember { Animatable(spec.bounds, Rect.VectorConverter) }
@@ -117,7 +120,7 @@ fun VideoHost(engine: PlaybackEngine) {
                 .offset { IntOffset(b.left.roundToInt(), b.top.roundToInt()) }
                 .size(with(density) { b.width.toDp() }, with(density) { b.height.toDp() }),
             blackOnSwitch = spec.blackOnSwitch,
-            textureView = settings.videoTextureView,
+            textureView = videoTextureView,
         )
     }
 }
@@ -129,14 +132,27 @@ fun VideoHost(engine: PlaybackEngine) {
  */
 fun Modifier.backgroundWithHole(color: Color, hole: () -> Rect?, cornerRadius: androidx.compose.ui.unit.Dp = 0.dp): Modifier = composed {
     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val path = remember { Path() }
     onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
         val h = hole()?.translate(-origin)
         if (h == null) {
             drawRect(color)
         } else {
             val r = cornerRadius.toPx()
-            val path = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(h, CornerRadius(r, r))) }
-            clipPath(path, ClipOp.Difference) { drawRect(color) }
+            if (r <= 0f) {
+                val l = h.left.coerceIn(0f, size.width)
+                val t = h.top.coerceIn(0f, size.height)
+                val ri = h.right.coerceIn(0f, size.width)
+                val b = h.bottom.coerceIn(0f, size.height)
+                if (t > 0f) drawRect(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, t))
+                if (b < size.height) drawRect(color, androidx.compose.ui.geometry.Offset(0f, b), androidx.compose.ui.geometry.Size(size.width, size.height - b))
+                if (l > 0f && b > t) drawRect(color, androidx.compose.ui.geometry.Offset(0f, t), androidx.compose.ui.geometry.Size(l, b - t))
+                if (ri < size.width && b > t) drawRect(color, androidx.compose.ui.geometry.Offset(ri, t), androidx.compose.ui.geometry.Size(size.width - ri, b - t))
+            } else {
+                path.reset()
+                path.addRoundRect(androidx.compose.ui.geometry.RoundRect(h, CornerRadius(r, r)))
+                clipPath(path, ClipOp.Difference) { drawRect(color) }
+            }
         }
     }
 }

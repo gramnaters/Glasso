@@ -1,5 +1,9 @@
 package app.tiviate.ui.organise
 
+import app.tiviate.ui.glass.nuvioSheetGlass
+
+import androidx.compose.foundation.border
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +49,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,8 +133,8 @@ fun ChannelSheet(
     val graph = LocalGraph.current
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    val settings by graph.settings.settings.collectAsState(initial = AppSettings())
-    val favorites by graph.channels.favoriteKeys(target.playlistId).collectAsState(initial = emptySet())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val favorites by graph.channels.favoriteKeys(target.playlistId).collectAsStateWithLifecycle(initialValue = emptySet())
     var dialog by remember { mutableStateOf<SheetDialog?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(dialog) { if (dialog == null) focusSoon(first) }
@@ -139,7 +143,7 @@ fun ChannelSheet(
     // Back: from a dialog to the menu, from the menu to the screen.
     androidx.activity.compose.BackHandler { if (dialog != null) dialog = null else onClose() }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val activeRecordings by remember { graph.db.recordings().observeActive() }.collectAsState(initial = emptyList())
+    val activeRecordings by remember { graph.db.recordings().observeActive() }.collectAsStateWithLifecycle(initialValue = emptyList())
     // How long this channel has been watched (Recent's watch time), shown by its name.
     val watchedSec by androidx.compose.runtime.produceState<Int?>(null, ch) { value = ch?.let { graph.db.history().entry(it.playlistId, it.stableKey)?.totalWatchSec } }
 
@@ -423,11 +427,16 @@ fun ChannelSheet(
         add(SheetItem.Row("sheet_manage_groups", t("Manage groups")) { onClose(); nav.push(Screen.ManageGroups(target.playlistId)) })
     }.filter { !kids || it !is SheetItem.Row || it.tag in KIDS_ROWS }
 
+    val asSheet = app.tiviate.ui.components.usesBottomSheets()
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         // The padding is inside the list, so a focused row's ring and scale are never cut at its edges.
-        LazyColumn(listModifier.testTag("channel_sheet_list"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp)) {
+        LazyColumn(listModifier.testTag("channel_sheet_list"), contentPadding = PaddingValues(horizontal = if (asSheet) 0.dp else 16.dp, vertical = 16.dp)) {
             val firstRow = rows.indexOfFirst { it is SheetItem.Row && (ch == null || it.tag == "sheet_favorite") }.coerceAtLeast(0)
-            items(rows.size) { i ->
+            items(
+                rows.size,
+                key = { i -> when (val it = rows[i]) { is SheetItem.Row -> it.tag; is SheetItem.Header -> "h_${i}_${it.title}"; is SheetItem.Top -> "top" } },
+                contentType = { i -> rows[i].javaClass.simpleName },
+            ) { i ->
                 when (val item = rows[i]) {
                     is SheetItem.Top -> SheetTop(item)
                     is SheetItem.Header -> SheetHeader(item, spaced = i > 0)
@@ -440,11 +449,12 @@ fun ChannelSheet(
             }
         }
     }
-    if (app.tiviate.ui.components.usesBottomSheets()) {
+    if (asSheet) {
         app.tiviate.ui.components.BottomSheet(onClose, "channel_sheet") { list(Modifier.fillMaxWidth().weight(1f, fill = false)) }
     } else {
+        val drawerShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
         Box(Modifier.fillMaxSize().background(Tokens.ScrimSoft).testTag("channel_sheet"), contentAlignment = Alignment.CenterEnd) {
-            list(Modifier.width(440.dp).fillMaxHeight().background(Tokens.Surface))
+            list(Modifier.width(440.dp).fillMaxHeight().nuvioSheetGlass(drawerShape).border(1.dp, Tokens.GlassRimSoft, drawerShape))
         }
     }
 }
@@ -474,7 +484,7 @@ private fun SheetTop(top: SheetItem.Top) {
 private fun RoundButton(icon: ImageVector, row: SheetItem.Row) {
     FocusSurface(
         onClick = row.onClick,
-        modifier = Modifier.size(44.dp).testTag(row.tag).semantics { contentDescription = row.label },
+        modifier = Modifier.size(48.dp).testTag(row.tag).semantics { contentDescription = row.label },
         shape = CircleShape, container = Tokens.Raised, scale = 1.08f,
     ) {
         Icon(icon, contentDescription = null, tint = Tokens.TextSecondary, modifier = Modifier.align(Alignment.Center).size(20.dp))
@@ -495,18 +505,18 @@ private fun SheetHeader(header: SheetItem.Header, spaced: Boolean) {
 
 @Composable
 private fun SheetRow(item: SheetItem.Row, first: Boolean, last: Boolean, modifier: Modifier) {
-    val r = 20.dp
+    val r = 22.dp
     val panel = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
     val danger = item.tag in DANGER_ROWS
-    // The list draws each row over the one before: the focused row comes to the front, or the next row would cover the
-    // bottom of its ring and its slightly larger size.
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.zIndex(if (focused) 1f else 0f).fillMaxWidth().background(Tokens.Raised, panel).padding(start = 5.dp, end = 5.dp, top = if (first) 5.dp else 0.dp, bottom = if (last) 5.dp else 0.dp)) {
-        if (!first) Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(Tokens.Background))
+    Column(Modifier.zIndex(if (focused) 1f else 0f).fillMaxWidth().background(Tokens.Surface, panel).padding(start = 5.dp, end = 5.dp, top = if (first) 5.dp else 0.dp, bottom = if (last) 5.dp else 0.dp)) {
+        if (!first) Box(Modifier.padding(start = 50.dp, end = 14.dp).fillMaxWidth().height(1.dp).background(Tokens.Divider))
         FocusSurface(
             onClick = item.onClick,
-            modifier = modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().heightIn(min = 50.dp).testTag(item.tag),
-            shape = RoundedCornerShape(16.dp), container = Color.Transparent, scale = 1.02f,
+            modifier = modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().heightIn(min = 52.dp).testTag(item.tag),
+            shape = RoundedCornerShape(16.dp), container = Color.Transparent,
+            focusedContainer = if (danger) Tokens.Danger.copy(alpha = 0.24f) else Tokens.FocusTint,
+            scale = 1.01f,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SHEET_ICONS[item.tag]?.let { RowIcon(it, danger) }
@@ -562,5 +572,5 @@ private fun guideTimeLabel(minutes: Int): String =
 /** "45 min", "3 h 12 min": a channel's total watch time. */
 internal fun watchTimeLabel(seconds: Int): String {
     val minutes = seconds / 60
-    return if (minutes < 60) "$minutes min" else "${minutes / 60} h" + if (minutes % 60 != 0) " ${minutes % 60} min" else ""
+    return if (minutes < 60) tf("%d min", minutes) else if (minutes % 60 != 0) tf("%d h %d min", minutes / 60, minutes % 60) else tf("%d h", minutes / 60)
 }

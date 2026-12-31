@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Router
@@ -47,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -70,6 +73,7 @@ import app.tiviate.ui.LocalNavigator
 import app.tiviate.ui.Screen
 import app.tiviate.ui.components.ActionButton
 import app.tiviate.ui.components.FocusSurface
+import app.tiviate.ui.components.Spinner
 import app.tiviate.ui.components.ToggleRow
 import app.tiviate.ui.components.TvTextField
 import app.tiviate.ui.theme.Tokens
@@ -368,7 +372,7 @@ fun AddPlaylistScreen(type: PlaylistType, editId: Long? = null) {
                 val back = t("Back")
                 FocusSurface(
                     onClick = { nav.back() },
-                    modifier = Modifier.padding(top = 12.dp).size(44.dp).testTag("add_playlist_back").semantics { contentDescription = back },
+                    modifier = Modifier.padding(top = 12.dp).size(48.dp).testTag("add_playlist_back").semantics { contentDescription = back },
                     shape = CircleShape, container = Tokens.Surface, scale = 1.05f,
                 ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(22.dp)) }
                 Column(
@@ -376,7 +380,10 @@ fun AddPlaylistScreen(type: PlaylistType, editId: Long? = null) {
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) { header(true); phoneForm() }
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    error?.let { Text(it, modifier = Modifier.padding(horizontal = 4.dp).testTag("add_playlist_error"), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.BodySize)) }
+                    error?.let { msg -> Row(Modifier.fillMaxWidth().background(Tokens.Danger.copy(alpha = 0.14f), RoundedCornerShape(12.dp)).border(1.dp, Tokens.Danger.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = Tokens.Danger, modifier = Modifier.size(18.dp))
+                        Text(msg, modifier = Modifier.testTag("add_playlist_error"), style = TextStyle(color = Tokens.Danger, fontSize = Tokens.CaptionSize))
+                    } }
                     FocusSurface(
                         onClick = ::save,
                         modifier = Modifier.fillMaxWidth().height(54.dp).focusRequester(saveButton).testTag("save_playlist"),
@@ -480,7 +487,7 @@ private fun help(type: PlaylistType) = when (type) {
 }
 
 private fun validate(type: PlaylistType, url: String, server: String, user: String, pass: String, file: String?): String? = when (type) {
-    PlaylistType.M3U_URL -> if (!url.trim().startsWith("http://") && !url.trim().startsWith("https://")) "Enter an address starting with http:// or https://" else null
+    PlaylistType.M3U_URL -> if (!url.trim().startsWith("http://") && !url.trim().startsWith("https://")) t("Enter an address starting with http:// or https://") else null
     PlaylistType.XTREAM -> if (server.isBlank() || user.isBlank() || pass.isBlank()) t("Server, username and password are all required") else null
     PlaylistType.M3U_FILE -> if (file == null) t("Choose a playlist file first") else null
     PlaylistType.STALKER -> when {

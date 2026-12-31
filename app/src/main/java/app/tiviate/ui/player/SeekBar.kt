@@ -100,7 +100,7 @@ fun SeekBar(
     val tv = LocalFormFactor.current == FormFactor.TV
     // An archived programme: the bar measures the programme the guide announced, not the (sometimes
     // shorter, sometimes still growing) window the server chose to serve for it.
-    val total = span?.let { (it.second - it.first).coerceAtLeast(1L) } ?: i.durationMs
+    val total = (span?.let { it.second - it.first } ?: i.durationMs).coerceAtLeast(1L)
     fun jump(deltaMs: Long) {
         haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
         onUse()
@@ -147,7 +147,7 @@ fun SeekBar(
     } else {
         seekLabels(i, draggedMs)
     }
-    val label = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium)
+    val label = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
 
     Row(modifier.fillMaxWidth().testTag("seek_bar"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showSkipButtons && interactive && !tv) SeekButton(Icons.Rounded.Replay10, t("Back 10 seconds"), "seek_back") { jump(-STEP_MS) }

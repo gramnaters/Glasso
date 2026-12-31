@@ -1,5 +1,11 @@
 package app.tiviate.ui.guide
 
+import androidx.compose.foundation.border
+
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -756,9 +762,9 @@ internal fun UpcomingChoices(
 ) {
     val graph = LocalGraph.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val settings by graph.settings.settings.collectAsState(initial = app.tiviate.data.AppSettings())
-    val kids by graph.profiles.kidsOn.collectAsState(initial = false)
-    val active by remember { graph.db.recordings().observeActive() }.collectAsState(initial = emptyList())
+    val settings by graph.settings.settings.collectAsStateWithLifecycle(initialValue = app.tiviate.data.AppSettings())
+    val kids by graph.profiles.kidsOn.collectAsStateWithLifecycle(initialValue = false)
+    val active by remember { graph.db.recordings().observeActive() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val now = System.currentTimeMillis()
     val reminded = app.tiviate.data.Reminders.key(ch.playlistId, ch.stableKey, p.startMs) in app.tiviate.data.Reminders.keys(settings)
     val booked = active.firstOrNull { it.playlistId == ch.playlistId && it.stableKey == ch.stableKey && it.stopMs >= p.stopMs && it.title == p.title }
@@ -794,11 +800,23 @@ internal fun UpcomingChoices(
 @Composable
 private inline fun <T> withTick(@Suppress("UNUSED_PARAMETER") tick: Int, block: () -> T): T = block()
 
+private val DAY_LABEL_FORMATS = object : ThreadLocal<Pair<java.util.Locale, java.text.SimpleDateFormat>>() {
+    override fun initialValue(): Pair<java.util.Locale, java.text.SimpleDateFormat> {
+        val l = java.util.Locale.getDefault()
+        return l to java.text.SimpleDateFormat("EEE d MMM", l)
+    }
+}
+
 internal fun dayLabel(ms: Long, now: Long): String = when {
     DateUtils.isToday(ms) -> t("Today")
     DateUtils.isToday(ms - DateUtils.DAY_IN_MILLIS) -> t("Tomorrow")
     DateUtils.isToday(ms + DateUtils.DAY_IN_MILLIS) -> t("Yesterday")
-    else -> java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(java.util.Date(ms))
+    else -> {
+        val loc = java.util.Locale.getDefault()
+        val cached = DAY_LABEL_FORMATS.get()
+        val fmt = if (cached != null && cached.first == loc) cached.second else java.text.SimpleDateFormat("EEE d MMM", loc).also { DAY_LABEL_FORMATS.set(loc to it) }
+        fmt.format(java.util.Date(ms))
+    }
 }
 
 @Composable
@@ -901,16 +919,25 @@ private fun ProgrammeDetailsDialog(block: FocusBlock, onClose: () -> Unit) = Pro
 @Composable
 internal fun ProgrammeDetailsDialog(p: app.tiviate.data.db.ProgrammeEntity?, startMs: Long, stopMs: Long, onClose: () -> Unit) {
     val first = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { focusSoon(first) }
     Box(Modifier.fillMaxSize().background(Tokens.Scrim).testTag("programme_details"), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(620.dp).background(Tokens.Surface, Tokens.Shape).padding(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            p?.iconUrl?.let { RemoteImage(it, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(240.dp).background(Tokens.Raised, Tokens.SmallShape)) }
-            Text(p?.title ?: t("No programme information"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.TitleSize, fontWeight = FontWeight.SemiBold))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${formatTime(startMs)} – ${formatTime(stopMs)}", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
-                if (p?.isNew == true) app.tiviate.ui.components.NewBadge()
+        Column(
+            Modifier.padding(16.dp).widthIn(max = 620.dp).heightIn(max = 460.dp)
+                .background(Tokens.Surface, Tokens.Shape)
+                .border(1.dp, Tokens.GlassRimSoft, Tokens.Shape)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                p?.iconUrl?.let { RemoteImage(it, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(200.dp).background(Tokens.Raised, Tokens.SmallShape)) }
+                Text(p?.title ?: t("No programme information"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.TitleSize, fontWeight = FontWeight.SemiBold))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${formatTime(startMs)} – ${formatTime(stopMs)}", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
+                    if (p?.isNew == true) app.tiviate.ui.components.NewBadge()
+                }
+                p?.description?.let { Text(it, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize)) }
             }
-            p?.description?.let { Text(it, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize)) }
             FocusSurface(onClick = onClose, modifier = Modifier.focusRequester(first), container = Tokens.Raised) {
                 Text(t("Close"), modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
             }
