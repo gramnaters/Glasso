@@ -348,7 +348,7 @@ fun GroupChips(
         LazyRow(
             state = state,
             modifier = Modifier.weight(1f).testTag("phone_group_chips"),
-            contentPadding = PaddingValues(start = 2.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(entries) { i, e ->
@@ -447,20 +447,51 @@ fun ViewChips(
     selected: PhoneView, leading: (@Composable () -> Unit)? = null, actions: List<ChannelAction> = emptyList(),
     onSearch: (() -> Unit)? = null,
 ) {
-    // Owner, 15 Dec: the playlist first, then the chips, then search. The ends stay put; the chips between them slide
-    // sideways when a language's words (or a small phone) don't leave room for all.
+    // Primary controls stay in a proportional row so they never clip. Overflow channel actions move to a sheet.
+    val inlineActions = if (leading == null) actions.take(2) else emptyList()
+    val overflowActions = if (leading == null) actions.drop(2) else actions
+    var showMore by remember { mutableStateOf(false) }
+    if (showMore) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showMore = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            app.tiviate.ui.components.BottomSheet({ showMore = false }, "phone_more_actions_sheet") {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t("Channel controls"), style = TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = FontWeight.SemiBold))
+                    actions.forEach { a ->
+                        app.tiviate.ui.components.ActionButton(
+                            a.label,
+                            { showMore = false; a.onClick() },
+                            modifier = Modifier.fillMaxWidth(),
+                            tag = if (a in inlineActions) "${a.tag}_more" else a.tag,
+                        )
+                    }
+                }
+            }
+        }
+    }
     Row(
-        Modifier.fillMaxWidth().background(Color.Transparent).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
-        Row(Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             // A second tap goes back to the channels.
-            Pill(t("This channel"), selected == PhoneView.PROGRAMMES, Modifier.testTag("phone_view_programmes")) {
+            Pill(t("This channel"), selected == PhoneView.PROGRAMMES, Modifier.weight(1f).testTag("phone_view_programmes")) {
                 if (selected == PhoneView.PROGRAMMES) PhoneHomeView.current = PhoneView.CHANNELS else PhoneHomeView.showProgrammes(null)
             }
-            actions.forEach { a -> Pill(a.label, false, Modifier.testTag(a.tag), onClick = a.onClick) }
+            inlineActions.forEach { a ->
+                Pill(a.label, false, Modifier.weight(1f).testTag(a.tag), onClick = a.onClick)
+            }
+        }
+        if (overflowActions.isNotEmpty()) {
+            RoundIcon(Icons.Rounded.Tune, t("More channel controls"), "phone_more_actions_button") { showMore = true }
         }
         // Owner, 15 Dec: finding a channel right here, the video still playing above.
         if (onSearch != null) RoundIcon(Icons.Rounded.Search, t("Search"), "phone_channel_search", onSearch)

@@ -901,8 +901,16 @@ private fun AiSection() {
                 caption = if (settings.aiSubtitlesBilingual) t("Each stays on one line, a little smaller when it's long.") else null,
             )
             // Discussion #175: the translation in its own colour, so the two lines are easy to tell apart.
-            if (settings.aiSubtitles) ValueRow(t("Translation colour"), t(settings.aiTranslationColor.english), "setting_ai_translation_color") {
-                scope.launch { graph.settings.update { it.copy(aiTranslationColor = app.tiviate.data.SubtitleColor.entries.after(it.aiTranslationColor)) } }
+            if (settings.aiSubtitles) {
+                DropdownValueRow(
+                    t("Translation colour"),
+                    t(settings.aiTranslationColor.english),
+                    "setting_ai_translation_color",
+                    options = app.tiviate.data.SubtitleColor.entries,
+                    selected = settings.aiTranslationColor,
+                    optionLabel = { t(it.english) },
+                    onSelect = { color -> scope.launch { graph.settings.update { it.copy(aiTranslationColor = color) } } },
+                )
             }
             ToggleRow(
                 t("Live subtitles from the sound (test)"), settings.aiLiveSubtitles,
@@ -1603,18 +1611,18 @@ private fun RemoteSection() {
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
     var editingFixed by remember { mutableStateOf(false) }
     SectionColumn {
-        ValueRow(
+        DropdownValueRow(
             t("Up / Down while watching"),
             if (settings.upDownMode == UpDownMode.UP_NEXT_DOWN_OPTIONS) t("Up: next channel · Down: options") else t("Up and Down: change channel"),
             "setting_updown",
+            options = UpDownMode.entries,
+            selected = settings.upDownMode,
+            optionLabel = { mode ->
+                if (mode == UpDownMode.UP_NEXT_DOWN_OPTIONS) t("Up: next channel · Down: options") else t("Up and Down: change channel")
+            },
+            onSelect = { mode -> scope.launch { graph.settings.update { it.copy(upDownMode = mode) } } },
             caption = t("Menu or a long press of OK always opens the options. CH+ and CH− always change channel."),
-        ) {
-            scope.launch {
-                graph.settings.update {
-                    it.copy(upDownMode = if (it.upDownMode == UpDownMode.ZAP) UpDownMode.UP_NEXT_DOWN_OPTIONS else UpDownMode.ZAP)
-                }
-            }
-        }
+        )
         ToggleRow(t("Swap channel up and down"), settings.invertChannelKeys, {
             scope.launch { graph.settings.update { it.copy(invertChannelKeys = !it.invertChannelKeys) } }
         }, tag = "setting_invert_channel_keys", caption = t("Up and CH+ go to the previous channel, Down and CH− to the next."))
@@ -1709,23 +1717,35 @@ private fun RecordingSection() {
         Caption(t("Record the channel you are watching from the options, or a programme from the TV guide (long-press OK on it). While it records, a recording uses one of your provider's connections."))
         ToggleRow(t("Allow recording"), settings.recordingAllowed, { scope.launch { graph.settings.update { it.copy(recordingAllowed = !it.recordingAllowed) } } }, tag = "setting_recording_allowed", caption = t("Off: Record disappears from the player options and the TV guide, so nobody fills the storage by mistake. Recordings already made or booked stay."))
         val free = android.text.format.Formatter.formatShortFileSize(context, app.tiviate.data.record.Recordings.freeBytes(current))
-        ValueRow(
+        DropdownValueRow(
             t("Save recordings to"),
             (if (index == 0) t("This device") else t("USB drive or memory card")) + "  ·  " + tf("%s free", free),
             "setting_recording_folder",
-        ) {
-            if (folders.size > 1) {
-                val next = folders[(index + 1) % folders.size]
-                scope.launch { graph.settings.update { it.copy(recordingFolder = next.path) } }
-            }
-        }
+            options = folders,
+            selected = current,
+            optionLabel = { folder ->
+                val at = folders.indexOfFirst { it.path == folder.path }
+                val label = if (at <= 0) t("This device") else t("USB drive or memory card")
+                val folderFree = android.text.format.Formatter.formatShortFileSize(context, app.tiviate.data.record.Recordings.freeBytes(folder))
+                label + "  ·  " + tf("%s free", folderFree)
+            },
+            onSelect = { folder -> scope.launch { graph.settings.update { it.copy(recordingFolder = folder.path) } } },
+        )
         if (folders.size == 1) Caption(t("Plug in a USB drive to record onto it."))
-        ValueRow(t("Start recordings early"), tf("%d min", settings.recordEarlyMin), "setting_record_early") {
-            scope.launch { graph.settings.update { it.copy(recordEarlyMin = listOf(0, 1, 2, 5, 10, 15).after(it.recordEarlyMin)) } }
-        }
-        ValueRow(t("End recordings late"), tf("%d min", settings.recordLateMin), "setting_record_late") {
-            scope.launch { graph.settings.update { it.copy(recordLateMin = listOf(0, 2, 5, 10, 15, 30, 45, 60, 90).after(it.recordLateMin)) } }
-        }
+        DropdownValueRow(
+            t("Start recordings early"), tf("%d min", settings.recordEarlyMin), "setting_record_early",
+            options = listOf(0, 1, 2, 5, 10, 15),
+            selected = settings.recordEarlyMin,
+            optionLabel = { tf("%d min", it) },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(recordEarlyMin = value) } } },
+        )
+        DropdownValueRow(
+            t("End recordings late"), tf("%d min", settings.recordLateMin), "setting_record_late",
+            options = listOf(0, 2, 5, 10, 15, 30, 45, 60, 90),
+            selected = settings.recordLateMin,
+            optionLabel = { tf("%d min", it) },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(recordLateMin = value) } } },
+        )
         Caption(t("Guides are often a few minutes off: a programme recorded from the TV guide starts this much earlier and ends this much later."))
         ToggleRow(t("Download films and episodes"), settings.downloads, { scope.launch { graph.settings.update { it.copy(downloads = !it.downloads) } } }, tag = "setting_downloads", caption = t("A Download button on films, and hold OK on an episode. Downloads are kept, played and deleted with the recordings; while one downloads it uses one of your provider's connections."))
         NavRow(t("Open recordings"), { nav.push(Screen.Recordings) }, tag = "setting_open_recordings")
@@ -1814,7 +1834,7 @@ private fun ParentalSection() {
             ToggleRow(t("Lock Settings too"), settings.lockSettings, {
                 scope.launch { graph.settings.update { it.copy(lockSettings = !it.lockSettings) } }
             }, tag = "setting_lock_settings")
-            ValueRow(
+            DropdownValueRow(
                 t("Stay unlocked"),
                 when (settings.unlockMinutes) {
                     0 -> t("Until you leave Tiviate")
@@ -1822,20 +1842,34 @@ private fun ParentalSection() {
                     else -> tf("%d min", settings.unlockMinutes)
                 },
                 "setting_unlock_minutes",
-            ) {
-                scope.launch { graph.settings.update { it.copy(unlockMinutes = listOf(0, app.tiviate.data.UNLOCK_EVERY_TIME, 10, 30, 60, 120).after(it.unlockMinutes)) } }
-            }
-            ValueRow(
+                options = listOf(0, app.tiviate.data.UNLOCK_EVERY_TIME, 10, 30, 60, 120),
+                selected = settings.unlockMinutes,
+                optionLabel = { value ->
+                    when (value) {
+                        0 -> t("Until you leave Tiviate")
+                        app.tiviate.data.UNLOCK_EVERY_TIME -> t("Ask every time")
+                        else -> tf("%d min", value)
+                    }
+                },
+                onSelect = { value -> scope.launch { graph.settings.update { it.copy(unlockMinutes = value) } } },
+            )
+            DropdownValueRow(
                 t("Close the PIN screen after"),
                 when (val sec = settings.pinTimeoutSec) { 0 -> t("Off"); in 1..59 -> tf("%d s", sec); else -> tf("%d min", sec / 60) },
                 "setting_pin_timeout",
-            ) {
-                scope.launch { graph.settings.update { it.copy(pinTimeoutSec = listOf(0, 30, 60, 120).after(it.pinTimeoutSec)) } }
-            }
-            ValueRow(
+                options = listOf(0, 30, 60, 120),
+                selected = settings.pinTimeoutSec,
+                optionLabel = { sec -> when (sec) { 0 -> t("Off"); in 1..59 -> tf("%d s", sec); else -> tf("%d min", sec / 60) } },
+                onSelect = { sec -> scope.launch { graph.settings.update { it.copy(pinTimeoutSec = sec) } } },
+            )
+            DropdownValueRow(
                 t("Ask for the PIN for titles rated"), if (settings.pinAgeLimit == 0) t("Off") else "${settings.pinAgeLimit}+", "setting_pin_age",
+                options = listOf(0, 12, 16, 18),
+                selected = settings.pinAgeLimit,
+                optionLabel = { age -> if (age == 0) t("Off") else "$age+" },
+                onSelect = { age -> scope.launch { graph.settings.update { it.copy(pinAgeLimit = age) } } },
                 caption = t("Films and series rated for this age or older ask for the PIN first. The ratings come from TMDB (Settings → API keys); titles without one aren't asked about."),
-            ) { scope.launch { graph.settings.update { it.copy(pinAgeLimit = listOf(0, 12, 16, 18).after(it.pinAgeLimit)) } } }
+            )
             ToggleRow(t("Pause the PIN after 5 wrong tries"), settings.pinLockout, { scope.launch { graph.settings.update { it.copy(pinLockout = !it.pinLockout) } } }, tag = "setting_pin_lockout")
             NavRow(t("Change PIN"), { note = null; step = PinStep.CHECK_THEN_NEW }, tag = "setting_pin_change")
             ValueRow(t("Recovery word"), if (settings.pinRecoveryHash != null) t("Set") else t("None"), "setting_pin_recovery", caption = t("If the PIN is forgotten, the PIN pad's Forgot PIN? takes this word instead: it opens the lock and removes the PIN, to choose a new one.")) { settingWord = true }
@@ -1980,14 +2014,22 @@ private fun PlaylistsSection() {
             val on = !settings.plainChannelNames
             scope.launch { graph.settings.update { it.copy(plainChannelNames = on) }; graph.playlists.applyPlainNames(on) }
         }, tag = "setting_plain_names", caption = t("Styled letters such as ⓋⒾⓅ or ᴿᴬᵂ become plain, symbols go, and rows like \"##### UK SPORTS #####\" that only separate the list are hidden."))
-        ValueRow(t("Sort channels"), settings.channelSort.label, "setting_channel_sort") {
-            scope.launch { graph.settings.update { it.copy(channelSort = ChannelSort.entries.after(it.channelSort)) } }
-        }
+        DropdownValueRow(
+            t("Sort channels"), settings.channelSort.label, "setting_channel_sort",
+            options = ChannelSort.entries,
+            selected = settings.channelSort,
+            optionLabel = { it.label },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(channelSort = value) } } },
+        )
         ToggleRow(t("Number every group 1, 2, 3…"), settings.numberEachGroup, { scope.launch { graph.settings.update { it.copy(numberEachGroup = !it.numberEachGroup) } } }, tag = "setting_number_each_group", caption = t("Each group counts its channels from 1, and the number keys pick from the group you are in. All channels keeps the playlist's numbers."))
         ToggleRow(t("Give a channel's repeats one number"), settings.oneNumberForRepeats, { scope.launch { graph.settings.update { it.copy(oneNumberForRepeats = !it.oneNumberForRepeats) } } }, tag = "setting_one_number_repeats")
-        ValueRow(t("Open a playlist on"), settings.openPlaylistOn.label, "setting_open_on") {
-            scope.launch { graph.settings.update { it.copy(openPlaylistOn = OpenOn.entries.after(it.openPlaylistOn)) } }
-        }
+        DropdownValueRow(
+            t("Open a playlist on"), settings.openPlaylistOn.label, "setting_open_on",
+            options = OpenOn.entries,
+            selected = settings.openPlaylistOn,
+            optionLabel = { it.label },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(openPlaylistOn = value) } } },
+        )
         Heading(t("Guide"))
         ToggleRow(t("Match guides more loosely"), settings.looseGuideMatch, {
             val on = !settings.looseGuideMatch
@@ -1999,14 +2041,22 @@ private fun PlaylistsSection() {
         }, tag = "setting_guide_id_only", caption = t("For a guide made for your list: a channel gets a guide only when its tvg-id is the guide's channel id, never by its name."))
         // Favorites (Reddit, r/Tiviate): their own sort, and numbers 1, 2, 3… for the remote's number keys.
         Heading(t("Favorites"))
-        ValueRow(t("Sort favorites"), settings.favoritesSort.label, "setting_favorites_sort") {
-            scope.launch { graph.settings.update { it.copy(favoritesSort = listOf(ChannelSort.MANUAL, ChannelSort.NAME, ChannelSort.NUMBER).after(it.favoritesSort)) } }
-        }
+        DropdownValueRow(
+            t("Sort favorites"), settings.favoritesSort.label, "setting_favorites_sort",
+            options = listOf(ChannelSort.MANUAL, ChannelSort.NAME, ChannelSort.NUMBER),
+            selected = settings.favoritesSort,
+            optionLabel = { it.label },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(favoritesSort = value) } } },
+        )
         ToggleRow(t("Number favorites 1, 2, 3…"), settings.numberFavorites, { scope.launch { graph.settings.update { it.copy(numberFavorites = !it.numberFavorites) } } }, tag = "setting_number_favorites", caption = t("In Favorites the list counts from 1, and the number keys pick from it."))
         Heading(t("Updates"))
-        ValueRow(t("Update playlists"), settings.playlistUpdate.label, "setting_playlist_update") {
-            scope.launch { graph.settings.update { it.copy(playlistUpdate = app.tiviate.data.PlaylistUpdate.entries.after(it.playlistUpdate)) } }
-        }
+        DropdownValueRow(
+            t("Update playlists"), settings.playlistUpdate.label, "setting_playlist_update",
+            options = app.tiviate.data.PlaylistUpdate.entries,
+            selected = settings.playlistUpdate,
+            optionLabel = { it.label },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(playlistUpdate = value) } } },
+        )
         ToggleRow(t("Don't load hidden groups"), settings.skipHiddenGroups, {
             scope.launch {
                 graph.settings.update { it.copy(skipHiddenGroups = !it.skipHiddenGroups) }
@@ -2302,18 +2352,30 @@ private fun GuideSection() {
         }
         Heading(t("Updates"))
         val context = androidx.compose.ui.platform.LocalContext.current
-        ValueRow(t("Keep past programmes for"), if (settings.epgPastDays == 1) "1 day" else "${settings.epgPastDays} days", "setting_epg_past_days") {
-            scope.launch { graph.settings.update { it.copy(epgPastDays = listOf(1, 2, 3, 7).after(it.epgPastDays)) } }
-        }
+        DropdownValueRow(
+            t("Keep past programmes for"), if (settings.epgPastDays == 1) "1 day" else "${settings.epgPastDays} days", "setting_epg_past_days",
+            options = listOf(1, 2, 3, 7),
+            selected = settings.epgPastDays,
+            optionLabel = { if (it == 1) "1 day" else "$it days" },
+            onSelect = { days -> scope.launch { graph.settings.update { it.copy(epgPastDays = days) } } },
+        )
         ToggleRow(t("Programme descriptions"), settings.guideDescriptions, { scope.launch { graph.settings.update { it.copy(guideDescriptions = !it.guideDescriptions) } } }, tag = "setting_guide_descriptions", caption = t("Off keeps only programme titles: the guide loads faster and takes less space. Applies at the next guide update."))
-        ValueRow(t("Reminders come before the start"), tf("%d min", settings.reminderLeadMinutes), "setting_reminder_lead") {
-            scope.launch { graph.settings.update { it.copy(reminderLeadMinutes = listOf(1, 2, 5, 10, 15).after(it.reminderLeadMinutes)) } }
-        }
+        DropdownValueRow(
+            t("Reminders come before the start"), tf("%d min", settings.reminderLeadMinutes), "setting_reminder_lead",
+            options = listOf(1, 2, 5, 10, 15),
+            selected = settings.reminderLeadMinutes,
+            optionLabel = { tf("%d min", it) },
+            onSelect = { minutes -> scope.launch { graph.settings.update { it.copy(reminderLeadMinutes = minutes) } } },
+        )
         // GitHub #89 (trmdi): phones and tablets choose how much time the guide shows; less time, wider tiles.
         if (app.tiviate.ui.LocalFormFactor.current != app.tiviate.ui.FormFactor.TV) {
-            ValueRow(t("Time shown in the guide"), tf("%d min", settings.phoneGuideMinutes), "setting_phone_guide_minutes") {
-                scope.launch { graph.settings.update { it.copy(phoneGuideMinutes = app.tiviate.ui.phone.nextPhoneGuideMinutes(it.phoneGuideMinutes)) } }
-            }
+            DropdownValueRow(
+                t("Time shown in the guide"), tf("%d min", settings.phoneGuideMinutes), "setting_phone_guide_minutes",
+                options = listOf(60, 90, 120, 180),
+                selected = settings.phoneGuideMinutes,
+                optionLabel = { tf("%d min", it) },
+                onSelect = { minutes -> scope.launch { graph.settings.update { it.copy(phoneGuideMinutes = minutes) } } },
+            )
         }
         // GitHub #94: a reminder nobody answers switches to its channel when the programme starts.
         ToggleRow(t("Switch to the channel when it starts"), settings.reminderAutoSwitch, { scope.launch { graph.settings.update { it.copy(reminderAutoSwitch = !it.reminderAutoSwitch) } } }, tag = "setting_reminder_auto_switch")
@@ -2333,11 +2395,16 @@ private fun GuideSection() {
             }
         }
         ToggleRow(t("Update the guide when Tiviate starts"), settings.updateOnStart, { scope.launch { graph.settings.update { it.copy(updateOnStart = !it.updateOnStart) } } }, tag = "setting_update_on_start")
-        ValueRow(t("Update the guide every"), tf("%d hours", settings.updateIntervalHours), "setting_update_interval") {
-            val next = listOf(6, 12, 24).after(settings.updateIntervalHours)
-            scope.launch { graph.settings.update { it.copy(updateIntervalHours = next) } }
-            graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { SyncScheduler.schedulePeriodic(context, next) }
-        }
+        DropdownValueRow(
+            t("Update the guide every"), tf("%d hours", settings.updateIntervalHours), "setting_update_interval",
+            options = listOf(6, 12, 24),
+            selected = settings.updateIntervalHours,
+            optionLabel = { tf("%d hours", it) },
+            onSelect = { hours ->
+                scope.launch { graph.settings.update { it.copy(updateIntervalHours = hours) } }
+                graph.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { SyncScheduler.schedulePeriodic(context, hours) }
+            },
+        )
     }
 }
 
@@ -2363,9 +2430,14 @@ private fun SportsSection() {
         if (settings.sports.sportsScores) {
             ToggleRow(t("Only games my channels show"), settings.sports.sportsWithChannelOnly, { update { it.copy(sports = it.sports.copy(sportsWithChannelOnly = !it.sports.sportsWithChannelOnly)) } }, tag = "setting_sports_with_channel_only", caption = t("Leaves out games none of your channels shows. Results stay."))
             ToggleRow(t("Best quality first"), settings.sports.sportsBestQuality, { update { it.copy(sports = it.sports.copy(sportsBestQuality = !it.sports.sportsBestQuality)) } }, tag = "setting_sports_best_quality", caption = t("A game's channels list 4K first, then FHD, HD and SD, as their names say."))
-            ValueRow(t("Hide scores"), settings.sports.sportsHideScores.label, "setting_sports_hide_scores", caption = t("Spoiler-free: scores stay hidden until you ask. OK on a finished game, or hold OK on any game, shows its score.")) {
-                update { it.copy(sports = it.sports.copy(sportsHideScores = app.tiviate.data.ScoreSpoilers.entries.after(it.sports.sportsHideScores))) }
-            }
+            DropdownValueRow(
+                t("Hide scores"), settings.sports.sportsHideScores.label, "setting_sports_hide_scores",
+                options = app.tiviate.data.ScoreSpoilers.entries,
+                selected = settings.sports.sportsHideScores,
+                optionLabel = { it.label },
+                onSelect = { value -> update { it.copy(sports = it.sports.copy(sportsHideScores = value)) } },
+                caption = t("Spoiler-free: scores stay hidden until you ask. OK on a finished game, or hold OK on any game, shows its score."),
+            )
             ToggleRow(t("Goal alerts for my teams"), settings.goalAlerts, { update { it.copy(goalAlerts = !it.goalAlerts) } }, tag = "setting_goal_alerts", caption = t("While Tiviate is open, a goal of a team you follow (football, hockey) shows for a few seconds over any screen."))
             ToggleRow(t("Preview a game while choosing"), settings.sports.sportsPreview, { update { it.copy(sports = it.sports.copy(sportsPreview = !it.sports.sportsPreview)) } }, tag = "setting_sports_preview", caption = t("Resting on a live game for a moment plays its channel beside the scores."))
             ToggleRow(t("Open Tiviate in Sports Mode"), settings.sports.sportsMode, { update { it.copy(sports = it.sports.copy(sportsMode = !it.sports.sportsMode)) } }, tag = "setting_sports_mode", caption = t("Tiviate starts on Sports: your leagues and teams on the left, the day's games, and the game you pick playing beside them. Live TV is one step away."))
@@ -2391,9 +2463,13 @@ private fun SportsSection() {
             val enabled = playlists.filter { it.enabled }
             if (enabled.size > 1) {
                 val chosen = enabled.firstOrNull { it.id == settings.sports.sportsPlaylistId }
-                ValueRow(t("Look for games in"), chosen?.name ?: t("The playlist in use"), "setting_sports_playlist") {
-                    update { s -> s.copy(sports = s.sports.copy(sportsPlaylistId = (listOf<Long?>(null) + enabled.map { it.id }).after(enabled.firstOrNull { it.id == s.sports.sportsPlaylistId }?.id))) }
-                }
+                DropdownValueRow(
+                    t("Look for games in"), chosen?.name ?: t("The playlist in use"), "setting_sports_playlist",
+                    options = listOf<Long?>(null) + enabled.map { it.id },
+                    selected = settings.sports.sportsPlaylistId,
+                    optionLabel = { id -> enabled.firstOrNull { it.id == id }?.name ?: t("The playlist in use") },
+                    onSelect = { id -> update { s -> s.copy(sports = s.sports.copy(sportsPlaylistId = id)) } },
+                )
             }
             if (countriesOpen) {
                 // The countries the playlists' groups are tagged with.
@@ -2447,31 +2523,47 @@ private fun PlayerSection() {
     fun update(transform: (AppSettings) -> AppSettings) = scope.launch { graph.settings.update(transform) }
     SectionColumn {
         // Discussion #83: related options together, the rarely needed ones folded away (Advanced, at the end).
-        val label = settings.bufferPreset.label
-        ValueRow(t("Buffer size"), label, "setting_buffer", caption = t("A bigger buffer helps if channels often pause to load; a smaller one changes channels faster on a good connection.")) {
-            update { it.copy(bufferPreset = nextPreset(it.bufferPreset)) }
-        }
+        DropdownValueRow(
+            t("Buffer size"), settings.bufferPreset.label, "setting_buffer",
+            options = BufferPreset.entries,
+            selected = settings.bufferPreset,
+            optionLabel = { it.label },
+            onSelect = { preset -> update { it.copy(bufferPreset = preset) } },
+            caption = t("A bigger buffer helps if channels often pause to load; a smaller one changes channels faster on a good connection."),
+        )
         ToggleRow(t("Always highest quality"), settings.highestQuality, { update { it.copy(highestQuality = !it.highestQuality) } }, tag = "setting_highest_quality", caption = t("Off: automatic — the quality follows your connection."))
         ToggleRow(t("Black screen while switching channels"), settings.blackOnSwitch, { update { it.copy(blackOnSwitch = !it.blackOnSwitch) } }, tag = "setting_black")
         // Reddit (azione1992): another player restarts a stream stuck loading after 5–30 s, the viewer's choice.
-        ValueRow(t("Restart a channel stuck loading after"), tf("%d s", settings.stuckRestartSec), "setting_stuck_restart") {
-            update { it.copy(stuckRestartSec = listOf(5, 10, 15, 20, 30).after(it.stuckRestartSec)) }
-        }
+        DropdownValueRow(
+            t("Restart a channel stuck loading after"), tf("%d s", settings.stuckRestartSec), "setting_stuck_restart",
+            options = listOf(5, 10, 15, 20, 30),
+            selected = settings.stuckRestartSec,
+            optionLabel = { tf("%d s", it) },
+            onSelect = { sec -> update { it.copy(stuckRestartSec = sec) } },
+        )
         Heading(t("Picture and sound"))
         ToggleRow(t("Match TV refresh rate to video"), settings.matchRefreshRate, { update { it.copy(matchRefreshRate = !it.matchRefreshRate) } }, tag = "setting_afr", caption = t("Switches the TV to each channel's frame rate (50 Hz for 25 or 50 fps, 60 Hz for 30 or 60 fps), which removes judder; the screen may blink when it switches."))
         ToggleRow(t("Prefer surround sound (5.1/7.1) when a channel has it"), settings.preferSurround, { update { it.copy(preferSurround = !it.preferSurround) } }, tag = "setting_surround")
-        ValueRow(
+        DropdownValueRow(
             t("Volume boost"), if (settings.volumeBoostDb == 0) t("Off") else "+${settings.volumeBoostDb} dB", "setting_volume_boost",
+            options = app.tiviate.data.BOOST_STEPS,
+            selected = settings.volumeBoostDb,
+            optionLabel = { if (it == 0) t("Off") else "+$it dB" },
+            onSelect = { db -> update { it.copy(volumeBoostDb = db) } },
             caption = t("Louder than the TV's own maximum, for quiet channels. Passthrough skips it; tunneling is suspended while it's on."),
-        ) { update { it.copy(volumeBoostDb = app.tiviate.data.BOOST_STEPS.after(it.volumeBoostDb)) } }
+        )
         ToggleRow(
             t("Night mode"), settings.nightMode, { update { it.copy(nightMode = !it.nightMode) } }, tag = "setting_night_mode",
             caption = t("Loud parts quieter and quiet speech louder, for watching late. Passthrough skips it."),
         )
-        ValueRow(t("Upmix stereo to 5.1"), settings.stereoUpmixMode.label, "setting_stereo_upmix",
-            caption = t("Requires 5.1 PCM output. Passthrough skips the effect. Tunneling is suspended while upmix is on.")) {
-            update { it.copy(stereoUpmixMode = StereoUpmixMode.entries.after(it.stereoUpmixMode)) }
-        }
+        DropdownValueRow(
+            t("Upmix stereo to 5.1"), settings.stereoUpmixMode.label, "setting_stereo_upmix",
+            options = StereoUpmixMode.entries,
+            selected = settings.stereoUpmixMode,
+            optionLabel = { it.label },
+            onSelect = { mode -> update { it.copy(stereoUpmixMode = mode) } },
+            caption = t("Requires 5.1 PCM output. Passthrough skips the effect. Tunneling is suspended while upmix is on."),
+        )
         if (settings.stereoUpmixMode == StereoUpmixMode.FULL_STEREO) {
             fun adjustRear(delta: Int) = update {
                 it.copy(rearSpeakerPercent = (it.rearSpeakerPercent + delta).coerceIn(REAR_PERCENT_RANGE))
@@ -2483,9 +2575,13 @@ private fun PlayerSection() {
             )
         }
         ToggleRow(t("Audio passthrough (Dolby, DTS)"), settings.audioPassthrough, { update { it.copy(audioPassthrough = !it.audioPassthrough) } }, tag = "setting_passthrough", caption = t("Surround sound goes to the TV, soundbar or receiver as it is, when it can take it. Turn off if one gives no sound: Tiviate then decodes it."))
-        ValueRow(t("Audio sync"), app.tiviate.ui.player.audioSyncLabel(settings.audioOffsetMs), "setting_audio_sync") {
-            update { it.copy(audioOffsetMs = listOf(0, 50, 100, 150, 200, 300, 400, 500, -500, -400, -300, -200, -150, -100, -50).after(it.audioOffsetMs)) }
-        }
+        DropdownValueRow(
+            t("Audio sync"), app.tiviate.ui.player.audioSyncLabel(settings.audioOffsetMs), "setting_audio_sync",
+            options = listOf(0, 50, 100, 150, 200, 300, 400, 500, -500, -400, -300, -200, -150, -100, -50),
+            selected = settings.audioOffsetMs,
+            optionLabel = { app.tiviate.ui.player.audioSyncLabel(it) },
+            onSelect = { ms -> update { it.copy(audioOffsetMs = ms) } },
+        )
         var subtitleSyncOpen by remember { mutableStateOf(false) }
         ValueRow(t("Subtitle sync"), app.tiviate.ui.player.subtitleSyncDeltaLabel(settings.subtitleOffsetMs), "setting_subtitle_sync") {
             subtitleSyncOpen = true
@@ -2506,15 +2602,23 @@ private fun PlayerSection() {
         Heading(t("Live TV and the archive"))
         ToggleRow(t("Rewind live TV"), settings.liveRewind, { update { it.copy(liveRewind = !it.liveRewind) } }, tag = "setting_live_rewind")
         if (settings.liveRewind) {
-            ValueRow(t("Keep the last"), tf("%d min", settings.liveRewindMinutes), "setting_live_rewind_minutes") {
-                update { it.copy(liveRewindMinutes = listOf(15, 30, 60, 120).after(it.liveRewindMinutes)) }
-            }
+            DropdownValueRow(
+                t("Keep the last"), tf("%d min", settings.liveRewindMinutes), "setting_live_rewind_minutes",
+                options = listOf(15, 30, 60, 120),
+                selected = settings.liveRewindMinutes,
+                optionLabel = { tf("%d min", it) },
+                onSelect = { minutes -> update { it.copy(liveRewindMinutes = minutes) } },
+            )
         }
         Caption(t("Pause and go back on any live channel: Tiviate keeps the last minutes on the device while you watch (about 1 GB an hour in HD). Channels take a moment longer to start."))
         // GitHub #53: how far Left/Right skip in the archive (to jump past adverts).
-        ValueRow(t("Skip with Left/Right in the archive"), settings.archiveSkipSec.let { if (it < 60) tf("%d s", it) else tf("%d min", it / 60) }, "setting_archive_skip") {
-            update { it.copy(archiveSkipSec = listOf(5, 10, 15, 30, 60, 120, 300).after(it.archiveSkipSec)) }
-        }
+        DropdownValueRow(
+            t("Skip with Left/Right in the archive"), settings.archiveSkipSec.let { if (it < 60) tf("%d s", it) else tf("%d min", it / 60) }, "setting_archive_skip",
+            options = listOf(5, 10, 15, 30, 60, 120, 300),
+            selected = settings.archiveSkipSec,
+            optionLabel = { if (it < 60) tf("%d s", it) else tf("%d min", it / 60) },
+            onSelect = { sec -> update { it.copy(archiveSkipSec = sec) } },
+        )
         // GitHub #105 (Denio-7): the corner badge while the archive plays can go.
         ToggleRow(t("Show \"Catch-up\" in the corner while the archive plays"), settings.catchupBadge, { update { it.copy(catchupBadge = !it.catchupBadge) } }, tag = "setting_catchup_badge")
         ToggleRow(t("Play from another playlist when a channel can't play"), settings.failoverToOtherPlaylists, { update { it.copy(failoverToOtherPlaylists = !it.failoverToOtherPlaylists) } }, tag = "setting_failover")
@@ -2522,9 +2626,13 @@ private fun PlayerSection() {
         // GitHub #202 (Romerski): "DAZN F1 4K", "DAZN F1 FHD" and "DAZN F1 HD" are separate rows with their own stream ids.
         ToggleRow(t("Show a channel's quality copies as one"), settings.qualityCopiesAsOne, { update { it.copy(qualityCopiesAsOne = !it.qualityCopiesAsOne) } }, tag = "setting_quality_copies", caption = t("Channels listed in several qualities (4K, FHD, HD, SD) show one row; the others play as its sources. Favourites and your own groups keep every row."))
         if (settings.qualityCopiesAsOne) {
-            ValueRow(t("Quality to play first"), settings.preferredQuality.label, "setting_preferred_quality") {
-                update { it.copy(preferredQuality = app.tiviate.data.PreferredQuality.entries.after(it.preferredQuality)) }
-            }
+            DropdownValueRow(
+                t("Quality to play first"), settings.preferredQuality.label, "setting_preferred_quality",
+                options = app.tiviate.data.PreferredQuality.entries,
+                selected = settings.preferredQuality,
+                optionLabel = { it.label },
+                onSelect = { quality -> update { it.copy(preferredQuality = quality) } },
+            )
         }
         // Only with repeats or quality copies as sources: the player looks up a channel's other links then.
         if (settings.repeatsAsSources || settings.qualityCopiesAsOne) {
@@ -2544,9 +2652,21 @@ private fun PlayerSection() {
             app.tiviate.ui.player.MultiLayout.BIG_TWO -> t("One big picture and two small")
             app.tiviate.ui.player.MultiLayout.PIP -> t("A small picture over a big one")
         }
-        ValueRow(t("Multi-view"), multiLayout, "setting_multiview_layout") {
-            update { s -> s.withMultiLayout(app.tiviate.ui.player.MultiLayout.entries.after(layout)) }
-        }
+        DropdownValueRow(
+            t("Multi-view"), multiLayout, "setting_multiview_layout",
+            options = app.tiviate.ui.player.MultiLayout.entries,
+            selected = layout,
+            optionLabel = { value ->
+                when (value) {
+                    app.tiviate.ui.player.MultiLayout.GRID -> t("Four equal pictures")
+                    app.tiviate.ui.player.MultiLayout.BIG -> t("One big picture and three small")
+                    app.tiviate.ui.player.MultiLayout.TWO -> t("Two pictures side by side")
+                    app.tiviate.ui.player.MultiLayout.BIG_TWO -> t("One big picture and two small")
+                    app.tiviate.ui.player.MultiLayout.PIP -> t("A small picture over a big one")
+                }
+            },
+            onSelect = { value -> update { s -> s.withMultiLayout(value) } },
+        )
         // Sofiane: channels go straight to the player picked the first time; turning this off forgets it (the next pick asks again).
         val externalContext = androidx.compose.ui.platform.LocalContext.current
         ToggleRow(t("Always open channels in another player"), settings.alwaysExternalPlayer, { app.tiviate.player.ExternalPlayer.forget(externalContext); update { it.copy(alwaysExternalPlayer = !it.alwaysExternalPlayer) } }, tag = "setting_external")
@@ -2578,26 +2698,44 @@ private fun PlayerSection() {
             runCatching { captionContext.startActivity(android.content.Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }, tag = "setting_caption_style", caption = t("Subtitles use the size, colour and background chosen in the TV's caption settings."))
         // GitHub #165: Tiviate's own subtitle look, each over the TV's caption setting (the default) and the channel's own style.
-        ValueRow(t("Subtitle size"), settings.subtitleSize.label, "setting_subtitle_size") {
-            update { it.copy(subtitleSize = app.tiviate.data.SubtitleSize.entries.after(it.subtitleSize)) }
-        }
-        ValueRow(t("Subtitle position"), settings.subtitlePosition.label, "setting_subtitle_position") {
-            update { it.copy(subtitlePosition = app.tiviate.data.SubtitlePosition.entries.after(it.subtitlePosition)) }
-        }
+        DropdownValueRow(
+            t("Subtitle size"), settings.subtitleSize.label, "setting_subtitle_size",
+            options = app.tiviate.data.SubtitleSize.entries,
+            selected = settings.subtitleSize,
+            optionLabel = { it.label },
+            onSelect = { size -> update { it.copy(subtitleSize = size) } },
+        )
+        DropdownValueRow(
+            t("Subtitle position"), settings.subtitlePosition.label, "setting_subtitle_position",
+            options = app.tiviate.data.SubtitlePosition.entries,
+            selected = settings.subtitlePosition,
+            optionLabel = { it.label },
+            onSelect = { position -> update { it.copy(subtitlePosition = position) } },
+        )
         // GitHub #172: DVB picture subtitles are placed by the channel, often a third of the way up: these move them.
-        ValueRow(
-            t("Picture subtitles"),
-            when {
-                settings.pictureSubtitleShift > 0 -> tf("%d %% lower", settings.pictureSubtitleShift)
-                settings.pictureSubtitleShift < 0 -> tf("%d %% higher", -settings.pictureSubtitleShift)
-                else -> t("Where the channel puts them")
-            },
-            "setting_picture_subtitle_shift",
-            caption = t("Subtitles some channels send as pictures (DVB) are placed by the channel; this moves them down or up."),
-        ) { update { it.copy(pictureSubtitleShift = PICTURE_SHIFTS.after(it.pictureSubtitleShift)) } }
-        ValueRow(t("Subtitle background"), settings.subtitleBackground.label, "setting_subtitle_background", caption = t("Subtitles sent as pictures keep their own look.")) {
-            update { it.copy(subtitleBackground = app.tiviate.data.SubtitleBackground.entries.after(it.subtitleBackground)) }
+        fun pictureShiftLabel(value: Int): String = when {
+            value > 0 -> tf("%d %% lower", value)
+            value < 0 -> tf("%d %% higher", -value)
+            else -> t("Where the channel puts them")
         }
+        DropdownValueRow(
+            t("Picture subtitles"),
+            pictureShiftLabel(settings.pictureSubtitleShift),
+            "setting_picture_subtitle_shift",
+            options = PICTURE_SHIFTS,
+            selected = settings.pictureSubtitleShift,
+            optionLabel = { pictureShiftLabel(it) },
+            onSelect = { value -> update { it.copy(pictureSubtitleShift = value) } },
+            caption = t("Subtitles some channels send as pictures (DVB) are placed by the channel; this moves them down or up."),
+        )
+        DropdownValueRow(
+            t("Subtitle background"), settings.subtitleBackground.label, "setting_subtitle_background",
+            options = app.tiviate.data.SubtitleBackground.entries,
+            selected = settings.subtitleBackground,
+            optionLabel = { it.label },
+            onSelect = { value -> update { it.copy(subtitleBackground = value) } },
+            caption = t("Subtitles sent as pictures keep their own look."),
+        )
         Heading(t("For all channels"))
         ValueRow(
             t("Audio language"),
@@ -2607,8 +2745,20 @@ private fun PlayerSection() {
         Caption(t("Choose it while watching: Down → Audio → \"Use this language for all channels\". OK here clears it."))
         ToggleRow(t("Subtitles on"), settings.subtitlesForAll, { update { it.copy(subtitlesForAll = !it.subtitlesForAll) } }, tag = "setting_subs_all")
         ToggleRow(t("Subtitles on for English channels"), settings.englishSubtitles, { update { it.copy(englishSubtitles = !it.englishSubtitles) } }, tag = "setting_subs_english")
-        ValueRow(t("Display mode"), settings.displayMode.label, "setting_display_mode") { update { it.copy(displayMode = DisplayMode.entries.after(it.displayMode)) } }
-        ValueRow(t("Zoom"), "${settings.zoomPercent}%", "setting_zoom") { update { it.copy(zoomPercent = listOf(100, 110, 120, 130, 140, 150).after(it.zoomPercent)) } }
+        DropdownValueRow(
+            t("Display mode"), settings.displayMode.label, "setting_display_mode",
+            options = DisplayMode.entries,
+            selected = settings.displayMode,
+            optionLabel = { it.label },
+            onSelect = { value -> update { it.copy(displayMode = value) } },
+        )
+        DropdownValueRow(
+            t("Zoom"), "${settings.zoomPercent}%", "setting_zoom",
+            options = listOf(100, 110, 120, 130, 140, 150),
+            selected = settings.zoomPercent,
+            optionLabel = { "$it%" },
+            onSelect = { value -> update { it.copy(zoomPercent = value) } },
+        )
         val mpvContext = androidx.compose.ui.platform.LocalContext.current
         if (remember { app.tiviate.player.MpvPlayer.supported(mpvContext) }) ToggleRow(t("Second player when a channel won't play"), settings.secondPlayer, { update { it.copy(secondPlayer = !it.secondPlayer) } }, tag = "setting_second_player", caption = t("When the usual player can't play a channel (its picture or format), mpv tries it. Options → Player switches a channel by hand."))
         // For a channel that plays without sound or a picture that turns green: most never need these.
@@ -2657,7 +2807,6 @@ private fun Folded(title: String, tag: String, content: @Composable () -> Unit) 
     if (open) content()
 }
 
-private fun nextPreset(p: BufferPreset) = BufferPreset.entries[(p.ordinal + 1) % BufferPreset.entries.size]
 
 /** The launcher icon (TV or player styles); the one picked shows once Tiviate leaves the screen (see AppIcons). */
 @Composable
@@ -2667,24 +2816,30 @@ private fun AppIconPicker() {
     var picked by remember { mutableStateOf(app.tiviate.AppIcons.pending(context) ?: shown) }
     val iconChoices = app.tiviate.AppIcons.all.filter { it.visible }
     FlowRow(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        maxItemsInEachRow = 4,
     ) {
         iconChoices.forEach { c ->
             val selected = c == picked
             FocusSurface(
                 onClick = { app.tiviate.AppIcons.choose(context, c); picked = c },
-                modifier = Modifier.testTag("app_icon_${c.key}")
-                    .then(if (selected) Modifier.border(1.5.dp, Tokens.Cyan, Tokens.SmallShape) else Modifier),
-                container = if (selected) Tokens.Selected else Tokens.Surface,
-                shape = Tokens.SmallShape,
+                modifier = Modifier.width(72.dp).testTag("app_icon_${c.key}")
+                    .then(if (selected) Modifier.border(1.5.dp, Tokens.Cyan, RoundedCornerShape(14.dp)) else Modifier),
+                container = if (selected) Tokens.Selected else Color.Transparent,
+                shape = RoundedCornerShape(14.dp),
+                scale = 1.02f,
             ) {
-                Column(Modifier.width(96.dp).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(c.preview), contentDescription = null, modifier = Modifier.size(64.dp))
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(c.preview), contentDescription = null, modifier = Modifier.size(52.dp))
                     Text(
                         t(c.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = if (selected) Tokens.Cyan else Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                        style = TextStyle(color = if (selected) Tokens.Cyan else Tokens.Text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
                     )
                 }
             }
@@ -2780,11 +2935,19 @@ private fun AppearanceSection() {
                 }
             }
         } else {
-            ValueRow(t("Accent colour"), settings.accent.label, "setting_accent", swatch = androidx.compose.ui.graphics.Color(settings.accent.argb)) {
-                val next = app.tiviate.data.AccentColor.entries.after(settings.accent)
-                app.tiviate.ui.theme.ThemeState.accent = androidx.compose.ui.graphics.Color(next.argb)
-                update { it.copy(accent = next) }
-            }
+            DropdownValueRow(
+                t("Accent colour"),
+                settings.accent.label,
+                "setting_accent",
+                options = app.tiviate.data.AccentColor.entries,
+                selected = settings.accent,
+                optionLabel = { it.label },
+                onSelect = { accent ->
+                    app.tiviate.ui.theme.ThemeState.accent = androidx.compose.ui.graphics.Color(accent.argb)
+                    update { it.copy(accent = accent) }
+                },
+                swatch = androidx.compose.ui.graphics.Color(settings.accent.argb),
+            )
         }
         DropdownValueRow(
             t("Background"), settings.backgroundTheme.label, "setting_background",
@@ -2914,7 +3077,13 @@ private fun AppearanceSection() {
         )
         Heading(t("Channels"))
         ToggleRow(t("Bigger channel logos"), settings.bigLogos, { update { it.copy(bigLogos = !it.bigLogos) } }, tag = "setting_big_logos")
-        ValueRow(t("Logo style"), settings.logoStyle.label, "setting_logo_style") { update { it.copy(logoStyle = app.tiviate.data.LogoStyle.entries.after(it.logoStyle)) } }
+        DropdownValueRow(
+            t("Logo style"), settings.logoStyle.label, "setting_logo_style",
+            options = app.tiviate.data.LogoStyle.entries,
+            selected = settings.logoStyle,
+            optionLabel = { it.label },
+            onSelect = { value -> update { it.copy(logoStyle = value) } },
+        )
         ToggleRow(t("Two-line channel names"), settings.twoLineNames, { update { it.copy(twoLineNames = !it.twoLineNames) } }, tag = "setting_two_line_names")
         ToggleRow(t("Show channel numbers"), settings.showChannelNumbers, { update { it.copy(showChannelNumbers = !it.showChannelNumbers) } }, tag = "setting_show_numbers")
         ToggleRow(t("Prefer the guide's channel logos"), settings.guideLogosFirst, { update { it.copy(guideLogosFirst = !it.guideLogosFirst) } }, tag = "setting_guide_logos_first", caption = t("Off: the playlist's logo comes first and the guide's icon fills in where it has none."))
@@ -2958,8 +3127,14 @@ private fun AppearanceSection() {
         }
         Heading(t("TV guide"))
         // TVs only: the phone guide has one look.
-        if (LocalFormFactor.current == FormFactor.TV) ValueRow(t("Guide style"), settings.guideStyle.label, "setting_guide_style") {
-            update { it.copy(guideStyle = app.tiviate.data.GuideStyle.entries.after(it.guideStyle)) }
+        if (LocalFormFactor.current == FormFactor.TV) {
+            DropdownValueRow(
+                t("Guide style"), settings.guideStyle.label, "setting_guide_style",
+                options = app.tiviate.data.GuideStyle.entries,
+                selected = settings.guideStyle,
+                optionLabel = { it.label },
+                onSelect = { value -> update { it.copy(guideStyle = value) } },
+            )
         }
         ToggleRow(t("TV guide over the full-screen video"), settings.guideOverlay, { update { it.copy(guideOverlay = !it.guideOverlay) } }, tag = "setting_guide_overlay")
         if (!settings.guideOverlay) ToggleRow(t("Smaller video preview in the TV guide"), settings.guideSmallPreview, { update { it.copy(guideSmallPreview = !it.guideSmallPreview) } }, tag = "setting_guide_small_preview")
@@ -2968,15 +3143,25 @@ private fun AppearanceSection() {
             t("Colour shows by genre"), settings.genreColours, { update { it.copy(genreColours = !it.genreColours) } }, tag = "setting_genre_colours",
             caption = t("Movies purple, series pink, sports orange, news blue, kids yellow, documentaries teal. Not every guide says the genre."),
         )
-        ValueRow(t("Highlight in the TV guide"), settings.guideHighlight.label, "setting_guide_highlight") {
-            update { it.copy(guideHighlight = GuideHighlight.entries.after(it.guideHighlight)) }
-        }
+        DropdownValueRow(
+            t("Highlight in the TV guide"), settings.guideHighlight.label, "setting_guide_highlight",
+            options = GuideHighlight.entries,
+            selected = settings.guideHighlight,
+            optionLabel = { it.label },
+            onSelect = { value -> update { it.copy(guideHighlight = value) } },
+        )
         Heading(t("Screens"))
         ToggleRow(t("Channel list with a small video window"), settings.listPreview, { update { it.copy(listPreview = !it.listPreview) } }, tag = "setting_list_preview")
         ToggleRow(t("Stay on the channel list after switching"), settings.stayOnList, { update { it.copy(stayOnList = !it.stayOnList) } }, tag = "setting_stay_on_list")
-        ValueRow(t("Play the channel you stop on in the list"), if (settings.autoplayDelaySec == 0) t("Off") else "after ${settings.autoplayDelaySec} s", "setting_autoplay") {
-            update { it.copy(autoplayDelaySec = listOf(0, 1, 2, 3).after(it.autoplayDelaySec)) }
-        }
+        DropdownValueRow(
+            t("Play the channel you stop on in the list"),
+            if (settings.autoplayDelaySec == 0) t("Off") else "after ${settings.autoplayDelaySec} s",
+            "setting_autoplay",
+            options = listOf(0, 1, 2, 3),
+            selected = settings.autoplayDelaySec,
+            optionLabel = { if (it == 0) t("Off") else "after $it s" },
+            onSelect = { value -> update { it.copy(autoplayDelaySec = value) } },
+        )
         ToggleRow(t("Show what's on in the channel list"), settings.listShowProgramme, { update { it.copy(listShowProgramme = !it.listShowProgramme) } }, tag = "setting_list_programme")
         ToggleRow(t("Show programme descriptions"), settings.listShowDescription, { update { it.copy(listShowDescription = !it.listShowDescription) } }, tag = "setting_list_description")
         if (LocalFormFactor.current == FormFactor.TV) {
@@ -2984,11 +3169,15 @@ private fun AppearanceSection() {
             // Discussion #131 (baloo2): with both off, the Channels action shows the list alone.
             ToggleRow(t("The channel's details beside the list"), settings.detailsBesideList, { update { it.copy(detailsBesideList = !it.detailsBesideList) } }, tag = "setting_details_beside_list", caption = t("What's on and next beside the list when its programmes aren't shown. With both off, only the channel list opens."))
         }
-        ValueRow(
+        DropdownValueRow(
             t("Close the channel list and options after"),
             if (settings.panelTimeoutSec == 0) t("Never") else "${settings.panelTimeoutSec} s",
             "setting_panel_timeout",
-        ) { update { it.copy(panelTimeoutSec = listOf(0, 10, 20, 30).after(it.panelTimeoutSec)) } }
+            options = listOf(0, 10, 20, 30),
+            selected = settings.panelTimeoutSec,
+            optionLabel = { if (it == 0) t("Never") else "$it s" },
+            onSelect = { value -> update { it.copy(panelTimeoutSec = value) } },
+        )
         Heading(t("Search"))
         ToggleRow(t("Favorites first in search"), settings.searchFavoritesFirst, { update { it.copy(searchFavoritesFirst = !it.searchFavoritesFirst) } }, tag = "setting_search_favorites_first")
         ToggleRow(t("Remember recent searches"), settings.searchHistoryOn, {
@@ -3005,18 +3194,34 @@ private fun AppearanceSection() {
         Heading(t("Info bar"))
         ToggleRow(t("Show video and sound details"), settings.showStreamBadges, { update { it.copy(showStreamBadges = !it.showStreamBadges) } }, tag = "setting_stream_badges", caption = t("The resolution, frame rate and sound format beside the channel's name."))
         ToggleRow(t("Show playlist and group name in the info bar"), settings.showPlaylistAndGroup, { update { it.copy(showPlaylistAndGroup = !it.showPlaylistAndGroup) } }, tag = "setting_show_source")
-        val seconds = settings.bannerTimeoutMs / 1000
-        ValueRow(t("Info bar stays for"), "$seconds s", "setting_banner_timeout") { update { it.copy(bannerTimeoutMs = nextBanner(it.bannerTimeoutMs)) } }
+        DropdownValueRow(
+            t("Info bar stays for"), "${settings.bannerTimeoutMs / 1000} s", "setting_banner_timeout",
+            options = listOf(3_000, 4_000, 6_000, 8_000),
+            selected = settings.bannerTimeoutMs,
+            optionLabel = { "${it / 1000} s" },
+            onSelect = { ms -> update { it.copy(bannerTimeoutMs = ms) } },
+        )
         ToggleRow(t("Show clock"), settings.showClock, { update { it.copy(showClock = !it.showClock) } })
         Folded(t("Clock"), "setting_clock_group") {
-            ValueRow(t("Clock size"), settings.clockSize.label, "setting_clock_size") { update { it.copy(clockSize = app.tiviate.data.ClockSize.entries.after(it.clockSize)) } }
+            DropdownValueRow(
+                t("Clock size"), settings.clockSize.label, "setting_clock_size",
+                options = app.tiviate.data.ClockSize.entries,
+                selected = settings.clockSize,
+                optionLabel = { it.label },
+                onSelect = { value -> update { it.copy(clockSize = value) } },
+            )
             ToggleRow(t("Show the date"), settings.clockShowDate, { update { it.copy(clockShowDate = !it.clockShowDate) } }, tag = "setting_clock_date")
-            ValueRow(t("Clock on the video"), settings.clockCorner.label, "setting_clock_corner") { update { it.copy(clockCorner = app.tiviate.data.ClockCorner.entries.after(it.clockCorner)) } }
+            DropdownValueRow(
+                t("Clock on the video"), settings.clockCorner.label, "setting_clock_corner",
+                options = app.tiviate.data.ClockCorner.entries,
+                selected = settings.clockCorner,
+                optionLabel = { it.label },
+                onSelect = { value -> update { it.copy(clockCorner = value) } },
+            )
         }
     }
 }
 
-private fun nextBanner(ms: Int): Int = listOf(3_000, 4_000, 6_000, 8_000).let { list -> list[(list.indexOf(ms).coerceAtLeast(0) + 1) % list.size] }
 
 @Composable
 private fun OtherSection() {
@@ -3027,12 +3232,20 @@ private fun OtherSection() {
     SectionColumn {
         BackupRows()
         Heading(t("Recent channels"))
-        ValueRow(t("Channels to keep"), "${settings.recentCount}", "setting_recent_count") {
-            scope.launch { graph.settings.update { it.copy(recentCount = listOf(20, 50, 100).after(it.recentCount)) } }
-        }
-        ValueRow(t("Add a channel after watching for"), "${settings.recentDelaySec} s", "setting_recent_delay") {
-            scope.launch { graph.settings.update { it.copy(recentDelaySec = listOf(3, 5, 10, 30).after(it.recentDelaySec)) } }
-        }
+        DropdownValueRow(
+            t("Channels to keep"), "${settings.recentCount}", "setting_recent_count",
+            options = listOf(20, 50, 100),
+            selected = settings.recentCount,
+            optionLabel = { "$it" },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(recentCount = value) } } },
+        )
+        DropdownValueRow(
+            t("Add a channel after watching for"), "${settings.recentDelaySec} s", "setting_recent_delay",
+            options = listOf(3, 5, 10, 30),
+            selected = settings.recentDelaySec,
+            optionLabel = { "$it s" },
+            onSelect = { value -> scope.launch { graph.settings.update { it.copy(recentDelaySec = value) } } },
+        )
         NavRow(if (done) t("History cleared") else t("Clear history"), {
             settings.activePlaylistId?.let { pid -> scope.launch { graph.playlists.clearHistory(pid); done = true } }
         }, tag = "clear_history")
