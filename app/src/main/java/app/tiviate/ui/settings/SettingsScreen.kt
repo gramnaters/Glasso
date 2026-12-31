@@ -2463,7 +2463,7 @@ private fun SportsSection() {
             DropdownValueRow(
                 t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
                 options = (found + settings.sports.sportsCountries).distinct().sorted(),
-                selected = settings.sports.sportsCountries,
+                selected = settings.sports.sportsCountries.toList(),
                 optionLabel = { code ->
                     val name = java.util.Locale("", code).displayCountry.takeIf { it.isNotBlank() && it != code }
                     listOfNotNull(code, name).joinToString(" · ")
