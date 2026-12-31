@@ -1,6 +1,7 @@
 package app.tiviate.ui.components
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -397,6 +398,7 @@ fun RowText(label: String, caption: String?, modifier: Modifier = Modifier, colo
 @Composable
 fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
     val knobX by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 3.dp, Tokens.motion(), label = "switch")
+    val darkKnob = checked && Tokens.Cyan.luminance() > 0.72f
     Box(
         modifier
             .size(width = 50.dp, height = 30.dp)
@@ -410,7 +412,7 @@ fun Switch(checked: Boolean, modifier: Modifier = Modifier) {
             Modifier
                 .offset(x = knobX)
                 .size(24.dp)
-                .background(Color.White, androidx.compose.foundation.shape.CircleShape),
+                .background(if (darkKnob) Color(0xFF111111) else Color.White, androidx.compose.foundation.shape.CircleShape),
         )
     }
 }

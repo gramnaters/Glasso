@@ -122,8 +122,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val mode = NavBarPrefs.mode
     val glow = NavBarPrefs.glassGlow
     val isClassic = mode == NavBarMode.CLASSIC
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val narrowScreen = configuration.screenWidthDp < 380
     val graph = app.tiviate.ui.LocalGraph.current
     val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
     val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
@@ -133,7 +131,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val kids by graph.profiles.kidsOn.collectAsState(initial = false)
     val persistedNav by graph.settings.screenSettings
         .map { it.navBarMode to it.navGlassGlow }
-        .collectAsState(initial = "ADAPTIVE" to true)
+        .collectAsState(initial = graph.settings.latest.navBarMode to graph.settings.latest.navGlassGlow)
     LaunchedEffect(persistedNav.first, persistedNav.second) {
         NavBarPrefs.mode = runCatching { NavBarMode.valueOf(persistedNav.first) }.getOrDefault(NavBarMode.ADAPTIVE)
         NavBarPrefs.glassGlow = persistedNav.second
@@ -173,9 +171,8 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         })
     }
 
-    val adaptiveCompact = narrowScreen || items.size >= 6
     val isCompact = mode == NavBarMode.COMPACT ||
-        (mode == NavBarMode.ADAPTIVE && (NavBarPrefs.compact || adaptiveCompact))
+        (mode == NavBarMode.ADAPTIVE && NavBarPrefs.compact)
 
     val barSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(
         dampingRatio = 0.78f,

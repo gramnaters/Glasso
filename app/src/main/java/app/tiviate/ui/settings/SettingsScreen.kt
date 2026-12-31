@@ -2699,6 +2699,8 @@ private fun AppearanceSection() {
     val scope = rememberCoroutineScope()
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
     var showAppIconPicker by remember { mutableStateOf(false) }
+    val navMode = runCatching { app.tiviate.ui.phone.NavBarMode.valueOf(settings.navBarMode) }
+        .getOrDefault(app.tiviate.ui.phone.NavBarMode.ADAPTIVE)
     fun update(transform: (AppSettings) -> AppSettings) = scope.launch { graph.settings.update(transform) }
     if (showAppIconPicker) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { showAppIconPicker = false }) {
@@ -2849,7 +2851,7 @@ private fun AppearanceSection() {
         ValueRow(
             t("App icon"),
             app.tiviate.AppIcons.current(androidx.compose.ui.platform.LocalContext.current).label,
-            "setting_app_icon_appearance",
+            "setting_app_icon_group",
         ) { showAppIconPicker = true }
         DropdownValueRow(
             t("Font size"), settings.fontSize.label, "setting_font_size",
@@ -2889,10 +2891,10 @@ private fun AppearanceSection() {
         Heading(t("Navigation Bar"))
         DropdownValueRow(
             t("Navigation bar style"),
-            t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
+            t(navMode.label),
             "setting_nav_bar_mode",
             options = app.tiviate.ui.phone.NavBarMode.entries,
-            selected = app.tiviate.ui.phone.NavBarPrefs.mode,
+            selected = navMode,
             optionLabel = { t(it.label) },
             onSelect = { mode ->
                 app.tiviate.ui.phone.NavBarPrefs.mode = mode

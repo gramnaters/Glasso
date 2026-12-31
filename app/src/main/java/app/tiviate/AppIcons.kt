@@ -35,17 +35,20 @@ object AppIcons {
     /** The icon the launcher shows now. */
     fun current(context: Context): Choice {
         val pm = context.packageManager
-        return all.firstOrNull { c ->
+        val enabled = all.firstOrNull { c ->
             when (pm.getComponentEnabledSetting(component(context, c))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> c == all.first() // as the manifest says
                 else -> false
             }
         } ?: all.first()
+        return if (enabled.visible) enabled else all.first { it.visible }
     }
 
     /** The icon picked but not shown yet (it changes when Tiviate leaves the screen), or null. */
-    fun pending(context: Context): Choice? = prefs(context).getString("pending", null)?.let { k -> all.firstOrNull { it.key == k } }
+    fun pending(context: Context): Choice? = prefs(context).getString("pending", null)
+        ?.let { k -> all.firstOrNull { it.key == k } }
+        ?.let { if (it.visible) it else all.first { c -> c.visible } }
 
     fun choose(context: Context, choice: Choice) {
         prefs(context).edit().apply { if (choice == current(context)) remove("pending") else putString("pending", choice.key) }.apply()

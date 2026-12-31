@@ -131,7 +131,7 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
             playlistsElsewhere = embedded,
             sections = settings.playlistSections, playlists = playlists, activeId = playlist?.id,
         )
-        CompositionLocalProvider(LocalGlassPanel provides embedded) {
+        CompositionLocalProvider(LocalGlassPanel provides (embedded && app.tiviate.ui.theme.ThemeState.glassUiEnabled)) {
         BoxWithConstraints(
             if (embedded) Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp).frostedPanel()
             else Modifier.weight(1f).fillMaxWidth(),

@@ -132,7 +132,8 @@ fun PhoneHome() {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val hazeState = remember { HazeState() }
     val nuvioBackdrop = app.tiviate.ui.glass.rememberNuvioBackdrop()
-    var typingState by remember { mutableStateOf(false) }
+    var searching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.compose.runtime.CompositionLocalProvider(
         app.tiviate.ui.components.LocalSheetTop provides videoBottom,
         LocalHazeState provides hazeState,
@@ -237,8 +238,6 @@ fun PhoneHome() {
         // drawn over the screen below (in this column it pushed the video away and left a black area; GitHub #210).
 
         // Channel search in place (the search icon at the end of the row): results replace the list, the video plays on.
-        var searching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
         fun closeSearch() { searching = false; query = "" }
         androidx.activity.compose.BackHandler(enabled = searching) { closeSearch() }
         val switcher: (@Composable () -> Unit)? = if (playlists.count { it.enabled } > 1) ({ PlaylistSwitcher(playlist?.name ?: t("Playlists")) { pickingPlaylist = true } }) else null
@@ -272,7 +271,7 @@ fun PhoneHome() {
             },
         )
         if (searching) ChannelSearchBar(query, { query = it }, ::closeSearch) else ViewChips(view, leading = switcher, actions = actions) { searching = true }
-        androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides true) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides app.tiviate.ui.theme.ThemeState.glassUiEnabled) {
         if (searching) {
             val q = query.trim()
             val found by androidx.compose.runtime.produceState(emptyList<app.tiviate.data.db.ChannelEntity>(), q, playlist?.id) {
@@ -312,7 +311,7 @@ fun PhoneHome() {
         } else if (view == PhoneView.GUIDE) {
             PhoneGuide(Modifier.weight(1f).fillMaxWidth(), embedded = true)
         } else if (view == PhoneView.PROGRAMMES) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides true) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalGlassPanel provides app.tiviate.ui.theme.ThemeState.glassUiEnabled) {
                 ThisChannel(vm, PhoneHomeView.programmesOf ?: current, current, playlist, settings, now, Modifier.weight(1f).fillMaxWidth())
             }
         } else {
@@ -422,11 +421,11 @@ fun PhoneHome() {
         }
         }
         }
-        // Typing a channel's name: the keyboard's room goes to the results, not to the tabs riding up on it.
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        typingState = searching && androidx.compose.foundation.layout.WindowInsets.isImeVisible
     }
-    if (!typingState) {
+    // Typing a channel's name: the keyboard's room goes to the results, not to the tabs riding up on it.
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val typing = searching && androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    if (!typing) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             PhoneBottomBar(if (PhoneHomeView.current == PhoneView.GUIDE) PhoneTab.GUIDE else PhoneTab.LIVE, onHome = true)
         }
@@ -479,7 +478,7 @@ private fun ThisChannel(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = if (NavBarPrefs.mode == NavBarMode.CLASSIC) 0.dp else 88.dp),
+                .padding(bottom = if (NavBarPrefs.mode == NavBarMode.CLASSIC) 64.dp else 88.dp),
         ) { p ->
             val nowMs = System.currentTimeMillis()
             // What's on now on another channel (or after catch-up) plays at once; everything else, the programme

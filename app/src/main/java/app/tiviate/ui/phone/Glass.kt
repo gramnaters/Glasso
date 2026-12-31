@@ -84,14 +84,26 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val haze = LocalHazeState.current
     val glassEnabled = ThemeState.glassUiEnabled
     val liquidEnabled = ThemeState.liquidGlassEnabled
-    val fill = remember {
+    val glassStyle = ThemeState.glassStyle
+    val alphaScale = when (glassStyle) {
+        app.tiviate.data.GlassStyle.DARK -> 1.35f
+        app.tiviate.data.GlassStyle.BALANCED -> 1.0f
+        app.tiviate.data.GlassStyle.VIVID -> 0.82f
+    }
+    val fill = remember(glassStyle) {
         Brush.verticalGradient(
-            listOf(Color(0xFF2A3040).copy(alpha = 0.22f), Color(0xFF0B0E16).copy(alpha = 0.46f)),
+            listOf(
+                Color(0xFF2A3040).copy(alpha = (0.22f * alphaScale).coerceAtMost(1f)),
+                Color(0xFF0B0E16).copy(alpha = (0.46f * alphaScale).coerceAtMost(1f)),
+            ),
         )
     }
-    val staticFill = remember {
+    val staticFill = remember(glassStyle) {
         Brush.verticalGradient(
-            listOf(Color(0xFF1B2434).copy(alpha = 0.82f), Color(0xFF0B101A).copy(alpha = 0.90f)),
+            listOf(
+                Color(0xFF1B2434).copy(alpha = (0.82f * alphaScale).coerceAtMost(1f)),
+                Color(0xFF0B101A).copy(alpha = (0.90f * alphaScale).coerceAtMost(1f)),
+            ),
         )
     }
     val sheen = remember {

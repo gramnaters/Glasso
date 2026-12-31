@@ -180,7 +180,7 @@ fun Modifier.nuvioGlassSurface(
     withShadow: Boolean = false,
 ): Modifier {
     if (!ThemeState.glassUiEnabled) {
-        return this.clip(shape).background(fallback)
+        return this.clip(shape).background(fallback.copy(alpha = 1f))
     }
     val style = ThemeState.glassStyle
     val liquid = ThemeState.liquidGlassEnabled
@@ -280,6 +280,7 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
             withShadow = true,
         )
         .drawBehind {
+            if (!ThemeState.glassUiEnabled) return@drawBehind
             val width = 0.75.dp.toPx()
             val radius = size.height / 2f
             drawRoundRect(
