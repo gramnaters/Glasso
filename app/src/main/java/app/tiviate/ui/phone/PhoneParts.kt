@@ -504,7 +504,7 @@ fun ViewChips(
             leading?.invoke()
             Row(
                 Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // A second tap goes back to the channels.
@@ -512,7 +512,25 @@ fun ViewChips(
                     if (selected == PhoneView.PROGRAMMES) PhoneHomeView.current = PhoneView.CHANNELS else PhoneHomeView.showProgrammes(null)
                 }
                 inlineActions.forEach { a ->
-                    UnderlineTab(a.label, false, Modifier.testTag(a.tag), onClick = a.onClick)
+                    FocusSurface(
+                        onClick = a.onClick,
+                        modifier = Modifier
+                            .height(32.dp)
+                            .border(1.dp, Tokens.Cyan.copy(alpha = 0.48f), Tokens.PillShape)
+                            .testTag(a.tag),
+                        container = Tokens.Cyan.copy(alpha = 0.08f),
+                        focusedContainer = Tokens.Cyan.copy(alpha = 0.22f),
+                        shape = Tokens.PillShape,
+                        scale = 1f,
+                    ) {
+                        Text(
+                            a.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+                            style = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium),
+                        )
+                    }
                 }
             }
             if (overflowActions.isNotEmpty()) {
