@@ -1,5 +1,6 @@
 package app.tiviate.ui.phone
 
+import app.tiviate.ui.glass.LocalNuvioAmbientBackdrop
 import app.tiviate.ui.glass.nuvioNavGlass
 import app.tiviate.ui.glass.nuvioSheetGlass
 import androidx.compose.foundation.background
@@ -85,8 +86,11 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
             listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.03f)),
         )
     }
+    // Home/guide panels are themselves inside the screen-content backdrop source, so they use the
+    // background-only ambient layer rather than the nav/content backdrop (which would self-capture).
+    val panelBackdrop = LocalNuvioAmbientBackdrop.current
     return this
-        .nuvioSheetGlass(shape)
+        .nuvioSheetGlass(shape = shape, backdrop = panelBackdrop)
         .border(1.dp, rim, shape)
 }
 

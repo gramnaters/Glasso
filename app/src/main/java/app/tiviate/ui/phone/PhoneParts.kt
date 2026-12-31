@@ -67,6 +67,7 @@ import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.guide.GroupEntry
 import app.tiviate.ui.t
 import app.tiviate.ui.tf
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.theme.Tokens
 
 enum class PhoneTab { LIVE, GUIDE, LIBRARY, SERIES, SEARCH, SETTINGS }
@@ -333,8 +334,21 @@ fun PlaylistSwitcher(name: String, onClick: () -> Unit) {
     // First in the row of views (owner, 15 Dec): a chip like them, the name kept short.
     FocusSurface(
         onClick = onClick,
-        modifier = Modifier.height(44.dp).widthIn(max = 150.dp).border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape).testTag("phone_playlist_chip"),
-        container = Color.White.copy(alpha = 0.08f), shape = Tokens.PillShape, scale = 1f,
+        modifier = Modifier
+            .height(44.dp)
+            .widthIn(max = 150.dp)
+            .nuvioCardGlass(
+                shape = Tokens.PillShape,
+                tint = Color.White.copy(alpha = 0.08f),
+                fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
+                blurRadius = 16.dp,
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape)
+            .testTag("phone_playlist_chip"),
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.20f),
+        shape = Tokens.PillShape,
+        scale = 1f,
     ) {
         Row(Modifier.align(Alignment.Center).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -359,8 +373,17 @@ fun PlaylistPicker(playlists: List<PlaylistEntity>, activeId: Long?, onPick: (Pl
 private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.height(44.dp).border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), Tokens.PillShape),
-        container = if (selected) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.08f),
+        modifier = modifier
+            .height(44.dp)
+            .nuvioCardGlass(
+                shape = Tokens.PillShape,
+                tint = if (selected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.08f),
+                fallback = if (selected) Color(0xFFF2F2F7) else Color(0xFF1C1C1E).copy(alpha = 0.82f),
+                blurRadius = 16.dp,
+            )
+            .border(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), Tokens.PillShape),
+        container = Color.Transparent,
+        focusedContainer = if (selected) Color.White.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.20f),
         shape = Tokens.PillShape,
         scale = 1f,
     ) {
@@ -405,8 +428,21 @@ fun ViewChips(
 @Composable
 private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, onClick: () -> Unit) {
     FocusSurface(
-        onClick = onClick, modifier = Modifier.size(48.dp).border(1.dp, Tokens.Raised, CircleShape).testTag(tag),
-        container = Color.Transparent, shape = CircleShape, scale = 1f,
+        onClick = onClick,
+        modifier = Modifier
+            .size(48.dp)
+            .nuvioCardGlass(
+                shape = CircleShape,
+                tint = Color.White.copy(alpha = 0.08f),
+                fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
+                blurRadius = 16.dp,
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .testTag(tag),
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.20f),
+        shape = CircleShape,
+        scale = 1f,
     ) { Icon(icon, contentDescription = label, tint = Tokens.Text, modifier = Modifier.align(Alignment.Center).size(22.dp)) }
 }
 

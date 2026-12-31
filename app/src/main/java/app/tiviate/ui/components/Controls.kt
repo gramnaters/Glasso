@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.theme.Tokens
 import app.tiviate.ui.t
 
@@ -256,14 +257,32 @@ fun ActionButton(
         danger -> Tokens.Danger
         else -> Tokens.Text
     }
+    val glass = !primary && !danger
+    val glassModifier = if (glass) {
+        Modifier.nuvioCardGlass(
+            shape = Tokens.PillShape,
+            tint = Color.White.copy(alpha = 0.08f),
+            fallback = Tokens.Raised,
+            blurRadius = 16.dp,
+        )
+    } else {
+        Modifier
+    }
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        modifier = modifier
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+            .then(glassModifier),
         shape = Tokens.PillShape,
-        container = if (primary) Tokens.Cyan else Tokens.Raised,
+        container = when {
+            primary -> Tokens.Cyan
+            glass -> Color.Transparent
+            else -> Tokens.Raised
+        },
         focusedContainer = when {
             primary -> Tokens.Text
             danger -> Tokens.Danger.copy(alpha = 0.3f).compositeOver(Tokens.Raised)
+            glass -> Color.White.copy(alpha = 0.20f)
             else -> Tokens.Focused
         },
     ) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import app.tiviate.ui.components.FocusSurface
 import app.tiviate.ui.components.RemoteImage
 import app.tiviate.ui.components.TvTextField
 import app.tiviate.ui.glass.nuvioBackdropSource
+import app.tiviate.ui.glass.nuvioCardGlass
 import app.tiviate.ui.phone.PhoneBottomBar
 import app.tiviate.ui.phone.PhoneTab
 import app.tiviate.ui.player.focusSoon
@@ -278,9 +280,17 @@ internal fun seriesParts(s: SeriesEntity) = listOfNotNull(s.year, s.genre)
 
 @Composable
 internal fun Chip(label: String, selected: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val glassTint = if (selected) Color.White.copy(alpha = 0.17f) else Color.White.copy(alpha = 0.075f)
+    val glassFallback = if (selected) Tokens.Selected else Tokens.Surface
     FocusSurface(
-        onClick = onClick, modifier = modifier.testTag(tag), shape = Tokens.PillShape, scale = 1.04f,
-        container = if (selected) Tokens.Selected else Tokens.Surface,
+        onClick = onClick,
+        modifier = modifier
+            .testTag(tag)
+            .nuvioCardGlass(Tokens.PillShape, tint = glassTint, fallback = glassFallback, blurRadius = 16.dp),
+        shape = Tokens.PillShape,
+        scale = 1.04f,
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.20f),
     ) {
         Text(label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp), maxLines = 1, style = TextStyle(color = if (selected) Tokens.Cyan else Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium))
     }

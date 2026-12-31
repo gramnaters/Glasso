@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -48,6 +49,14 @@ import com.kyant.backdrop.shadow.Shadow
  * chrome; glass modifiers sample that layer through [Backdrop].
  */
 val LocalNuvioBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/**
+ * Background-only backdrop for glass that lives inside scrolling content (chips, cards, rows).
+ * It is deliberately separate from [LocalNuvioBackdrop], which captures the screen content behind
+ * floating navigation/sheet chrome. Reusing the screen backdrop inside a card that is itself part
+ * of that captured content would make the glass sample itself.
+ */
+val LocalNuvioAmbientBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 class NuvioBackdrop internal constructor(
     internal val graphicsLayer: GraphicsLayer,
@@ -268,7 +277,8 @@ fun Modifier.nuvioCardGlass(
     tint: Color = Color.White.copy(alpha = 0.075f),
     fallback: Color = Color(0xFF171C26).copy(alpha = 0.92f),
     blurRadius: Dp = 14.dp,
-): Modifier = nuvioGlass(
+): Modifier = nuvioGlassSurface(
+    backdrop = LocalNuvioAmbientBackdrop.current,
     shape = shape,
     tint = tint,
     fallback = fallback,

@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import app.tiviate.MainActivity
 import app.tiviate.data.sync.SyncScheduler
 import app.tiviate.ui.components.PinDialog
+import app.tiviate.ui.glass.LocalNuvioAmbientBackdrop
+import app.tiviate.ui.glass.nuvioBackdropSource
+import app.tiviate.ui.glass.rememberNuvioBackdrop
 import app.tiviate.ui.guide.GuideScreen
 import app.tiviate.ui.player.PlayerScreen
 import app.tiviate.ui.search.SearchScreen
@@ -215,8 +218,17 @@ fun AppRoot() {
         fadeInScreen(fade, app.tiviate.ui.theme.ThemeState.animations && !(shown == Screen.Settings && graph.settings.latest.playInSettings))
     }
     CompositionLocalProvider(LocalNavigator provides nav, app.tiviate.ui.player.LocalVideoLayout provides videoLayout, LocalFormFactor provides formFactor) {
-        Box(Modifier.fillMaxSize().background(Tokens.Background)) {
-            app.tiviate.ui.player.VideoHost(graph.player.engine)
+        val ambientGlass = rememberNuvioBackdrop()
+        CompositionLocalProvider(LocalNuvioAmbientBackdrop provides ambientGlass) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .nuvioBackdropSource(ambientGlass)
+                    .background(Tokens.Background),
+            ) {
+                app.tiviate.ui.player.VideoHost(graph.player.engine)
+            }
             val playing by graph.player.engine.state.collectAsState()
             app.tiviate.ui.player.KeepScreenOn((playing.channelKey != null && !playing.isPaused) || nav.current == Screen.MultiView)
             // "Keep the channel playing in Settings": Settings then draws its own background around a small picture.
@@ -534,6 +546,7 @@ fun AppRoot() {
                     onTurnOff = { whatsNew = emptyList(); graph.appScope.launch { graph.settings.update { it.copy(whatsNew = false) } } },
                 )
             }
+        }
         }
     }
 }
