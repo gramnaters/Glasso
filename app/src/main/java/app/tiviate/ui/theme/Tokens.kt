@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import app.tiviate.data.AppSettings
 import app.tiviate.data.BackgroundTheme
 import app.tiviate.data.ClockSize
+import app.tiviate.data.GlassStyle
 import app.tiviate.data.LogoStyle
 
 /**
@@ -28,6 +29,9 @@ import app.tiviate.data.LogoStyle
 object ThemeState {
     var accent by mutableStateOf(Color(0xFF16D9E3))
     var background by mutableStateOf(BackgroundTheme.DARK)
+    var glassUiEnabled by mutableStateOf(true)
+    var liquidGlassEnabled by mutableStateOf(true)
+    var glassStyle by mutableStateOf(GlassStyle.VIVID)
     /** 0 (solid) … 60 % see-through panels. */
     var transparency by mutableStateOf(0)
     var animations by mutableStateOf(true)
@@ -55,6 +59,9 @@ object ThemeState {
         bigLogos = s.bigLogos
         accent = Color(s.accent.argb)
         background = s.backgroundTheme
+        glassUiEnabled = s.glassUiEnabled
+        liquidGlassEnabled = s.liquidGlassEnabled
+        glassStyle = s.glassStyle
         transparency = s.panelTransparency.coerceIn(0, 60)
         animations = s.animations
         logoStyle = s.logoStyle

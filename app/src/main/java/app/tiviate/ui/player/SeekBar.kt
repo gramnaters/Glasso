@@ -85,6 +85,7 @@ fun SeekBar(
     engine: PlaybackEngine,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
+    showSkipButtons: Boolean = false,
     onUse: () -> Unit = {},
     span: Pair<Long, Long>? = null,
     onLive: (() -> Unit)? = null,
@@ -149,7 +150,7 @@ fun SeekBar(
     val label = TextStyle(color = Tokens.Text, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Medium)
 
     Row(modifier.fillMaxWidth().testTag("seek_bar"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (interactive && !tv) SeekButton(Icons.Rounded.Replay10, t("Back 10 seconds"), "seek_back") { jump(-STEP_MS) }
+        if (showSkipButtons && interactive && !tv) SeekButton(Icons.Rounded.Replay10, t("Back 10 seconds"), "seek_back") { jump(-STEP_MS) }
         Text(left, style = label)
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
@@ -213,7 +214,7 @@ fun SeekBar(
                 modifier = if (i.live && interactive && !tv) Modifier.testTag("seek_live").pointerInput(Unit) { detectTapGestures { seekTo(1f) } } else Modifier,
             )
         }
-        if (interactive && !tv) SeekButton(Icons.Rounded.Forward10, t("Forward 10 seconds"), "seek_forward") { jump(STEP_MS) }
+        if (showSkipButtons && interactive && !tv) SeekButton(Icons.Rounded.Forward10, t("Forward 10 seconds"), "seek_forward") { jump(STEP_MS) }
         if (interactive && !tv && span != null && onLive != null) LiveButton(label) { onUse(); onLive() }
     }
 }

@@ -815,16 +815,6 @@ fun PlayerScreen() {
             }
         }
 
-        if (overlay == Overlay.Options && phoneFullscreen) {
-            PlayerCenterTransport(
-                paused = playback.isPaused,
-                onBack = { engine.seekBy(-10_000L) },
-                onPlayPause = { vm.togglePause() },
-                onForward = { engine.seekBy(10_000L) },
-                modifier = Modifier.align(Alignment.Center).padding(bottom = 76.dp),
-            )
-        }
-
         playback.issue?.let { issue ->
             ErrorCard(
                 issue = issue,

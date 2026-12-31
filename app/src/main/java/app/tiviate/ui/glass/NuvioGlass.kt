@@ -43,6 +43,8 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import app.tiviate.data.GlassStyle
+import app.tiviate.ui.theme.ThemeState
 import app.tiviate.ui.theme.Tokens
 
 /**
@@ -177,21 +179,38 @@ fun Modifier.nuvioGlassSurface(
     withHighlight: Boolean = true,
     withShadow: Boolean = false,
 ): Modifier {
+    if (!ThemeState.glassUiEnabled) {
+        return this.clip(shape).background(fallback)
+    }
+    val style = ThemeState.glassStyle
+    val liquid = ThemeState.liquidGlassEnabled
+    val effectiveBlur = when (style) {
+        GlassStyle.FROSTED -> blurRadius * 1.25f
+        GlassStyle.CLEAR -> blurRadius * 0.55f
+        GlassStyle.VIVID -> blurRadius
+    }
+    val lensEnabled = liquid && style != GlassStyle.FROSTED
+    val effectiveRefractionHeight = if (lensEnabled) refractionHeight else 0.dp
+    val effectiveRefractionAmount = if (lensEnabled) refractionAmount * if (style == GlassStyle.CLEAR) 0.65f else 1f else 0.dp
+    // Static Glass UI: translucent material without Kyant's live refraction/render-effect chain.
+    if (!liquid) {
+        return this.clip(shape).background(fallback.copy(alpha = 0.76f))
+    }
     // Kyant's RenderEffect path starts at Android 12 (API 31). RuntimeShader lens refraction starts at 33;
     // the library no-ops the lens effect on older versions while retaining blur/vibrancy.
     if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-        return this.clip(shape).background(fallback)
+        return this.clip(shape).background(fallback.copy(alpha = 0.82f))
     }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (withVibrancy) vibrancy()
-            if (blurRadius > 0.dp) blur(blurRadius.toPx())
-            if (refractionHeight > 0.dp && refractionAmount > 0.dp) {
+            if (withVibrancy && style != GlassStyle.FROSTED) vibrancy()
+            if (effectiveBlur > 0.dp) blur(effectiveBlur.toPx())
+            if (effectiveRefractionHeight > 0.dp && effectiveRefractionAmount > 0.dp) {
                 lens(
-                    refractionHeight = refractionHeight.toPx(),
-                    refractionAmount = refractionAmount.toPx(),
+                    refractionHeight = effectiveRefractionHeight.toPx(),
+                    refractionAmount = effectiveRefractionAmount.toPx(),
                 )
             }
         },

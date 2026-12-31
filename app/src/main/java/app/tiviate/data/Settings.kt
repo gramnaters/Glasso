@@ -89,12 +89,19 @@ enum class ChannelSort(override val english: String) : Labelled {
 enum class OpenOn(override val english: String) : Labelled { ALL("All channels"), FAVORITES("Favorites") }
 
 enum class AccentColor(override val english: String, val argb: Long) : Labelled {
-    CYAN("Cyan", 0xFF2EC5E8), BLUE("Blue", 0xFF3B8BFF), INDIGO("Indigo", 0xFF6C7BFF), PURPLE("Purple", 0xFFB06CFF),
+    WHITE("White", 0xFFFFFFFF), CYAN("Cyan", 0xFF2EC5E8), BLUE("Blue", 0xFF3B8BFF), INDIGO("Indigo", 0xFF6C7BFF), PURPLE("Purple", 0xFFB06CFF),
     PINK("Pink", 0xFFFF5FA2), RED("Red", 0xFFFF5A5A), ORANGE("Orange", 0xFFFF9A3C), AMBER("Amber", 0xFFFFC23D),
     YELLOW("Yellow", 0xFFE8E04A), LIME("Lime", 0xFFA6E04A), GREEN("Green", 0xFF45D483), TEAL("Teal", 0xFF2BC2A8),
 }
 
 enum class BackgroundTheme(override val english: String) : Labelled { DARK("Dark"), BLACK("Black"), BLUE_GREY("Blue grey") }
+
+/** Nuvio-style glass material intensity used by the Kyant/Haze surface layer. */
+enum class GlassStyle(override val english: String) : Labelled {
+    VIVID("Vivid"),
+    FROSTED("Frosted"),
+    CLEAR("Clear"),
+}
 
 enum class FontSize(override val english: String, val scale: Float) : Labelled { SMALL("Small", 0.9f), MEDIUM("Medium", 1.0f), LARGE("Large", 1.15f), XLARGE("Extra large", 1.3f), LARGEST("Largest", 1.6f) }
 
@@ -570,6 +577,13 @@ data class AppSettings(
     // --- B2: appearance
     val accent: AccentColor = AccentColor.CYAN,
     val backgroundTheme: BackgroundTheme = BackgroundTheme.DARK,
+    /** Master glass UI switch. Off restores opaque Material surfaces. */
+    val glassUiEnabled: Boolean = true,
+    /** Kyant liquid refraction/blur. Off keeps the lighter static frosted material. */
+    val liquidGlassEnabled: Boolean = true,
+    val glassStyle: GlassStyle = GlassStyle.VIVID,
+    val navBarMode: String = "ADAPTIVE",
+    val navGlassGlow: Boolean = true,
     val fontSize: FontSize = FontSize.MEDIUM,
     /** Panel transparency, 0 (solid) to 60 %. */
     val panelTransparency: Int = 0,
@@ -913,6 +927,11 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
             p[SPORTS_ALERT_STATE] = next.sports.sportsAlertState
             p[ACCENT] = next.accent.name
             p[BACKGROUND] = next.backgroundTheme.name
+            p[GLASS_UI] = next.glassUiEnabled
+            p[LIQUID_GLASS] = next.liquidGlassEnabled
+            p[GLASS_STYLE] = next.glassStyle.name
+            p[NAV_BAR_MODE] = next.navBarMode
+            p[NAV_GLASS_GLOW] = next.navGlassGlow
             p[FONT_SIZE] = next.fontSize.name
             p[TRANSPARENCY] = next.panelTransparency
             p[CLOCK_SIZE] = next.clockSize.name
@@ -1154,6 +1173,11 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         goalAlerts = p[GOAL_ALERTS] ?: true,
         accent = enumOr(p[ACCENT], AccentColor.CYAN),
         backgroundTheme = enumOr(p[BACKGROUND], BackgroundTheme.DARK),
+        glassUiEnabled = p[GLASS_UI] ?: true,
+        liquidGlassEnabled = p[LIQUID_GLASS] ?: true,
+        glassStyle = enumOr(p[GLASS_STYLE], GlassStyle.VIVID),
+        navBarMode = p[NAV_BAR_MODE] ?: "ADAPTIVE",
+        navGlassGlow = p[NAV_GLASS_GLOW] ?: true,
         fontSize = enumOr(p[FONT_SIZE], FontSize.MEDIUM),
         panelTransparency = p[TRANSPARENCY] ?: 0,
         clockSize = enumOr(p[CLOCK_SIZE], ClockSize.MEDIUM),
@@ -1467,6 +1491,11 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         private val SPORTS_ALERT_STATE = stringPreferencesKey("sports_alert_state")
         private val ACCENT = stringPreferencesKey("accent")
         private val BACKGROUND = stringPreferencesKey("background_theme")
+        private val GLASS_UI = booleanPreferencesKey("glass_ui_enabled")
+        private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass_enabled")
+        private val GLASS_STYLE = stringPreferencesKey("glass_style")
+        private val NAV_BAR_MODE = stringPreferencesKey("nav_bar_mode")
+        private val NAV_GLASS_GLOW = booleanPreferencesKey("nav_glass_glow")
         private val FONT_SIZE = stringPreferencesKey("font_size")
         private val TRANSPARENCY = intPreferencesKey("panel_transparency")
         private val CLOCK_SIZE = stringPreferencesKey("clock_size")

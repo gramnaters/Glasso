@@ -121,8 +121,8 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val mode = NavBarPrefs.mode
     val glow = NavBarPrefs.glassGlow
     val isClassic = mode == NavBarMode.CLASSIC
-    val isCompact = mode == NavBarMode.COMPACT || (mode == NavBarMode.ADAPTIVE && NavBarPrefs.compact)
-
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val narrowScreen = configuration.screenWidthDp < 380
     val graph = app.tiviate.ui.LocalGraph.current
     val guideOn by graph.settings.screenSettings.map { it.guideScreen }.collectAsState(initial = true)
     val pid by graph.settings.screenSettings.map { it.activePlaylistId }.collectAsState(initial = null)
@@ -130,6 +130,13 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val series by remember(pid) { graph.library.shownSeriesCount(pid) }.collectAsState(initial = 0)
     val aiOn by graph.settings.screenSettings.map { it.aiService != app.tiviate.data.ai.AiService.OFF && it.assistantShown }.collectAsState(initial = false)
     val kids by graph.profiles.kidsOn.collectAsState(initial = false)
+    val persistedNav by graph.settings.screenSettings
+        .map { it.navBarMode to it.navGlassGlow }
+        .collectAsState(initial = "ADAPTIVE" to true)
+    LaunchedEffect(persistedNav.first, persistedNav.second) {
+        NavBarPrefs.mode = runCatching { NavBarMode.valueOf(persistedNav.first) }.getOrDefault(NavBarMode.ADAPTIVE)
+        NavBarPrefs.glassGlow = persistedNav.second
+    }
 
     val items = buildList {
         add(NavBarEntry(Icons.Rounded.LiveTv, t("Live"), selected == PhoneTab.LIVE, "tab_live") {
@@ -165,12 +172,16 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         })
     }
 
+    val adaptiveCompact = narrowScreen || items.size >= 6
+    val isCompact = mode == NavBarMode.COMPACT ||
+        (mode == NavBarMode.ADAPTIVE && (NavBarPrefs.compact || adaptiveCompact))
+
     val barSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.Dp>(
         dampingRatio = 0.78f,
         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
     )
-    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 32.dp else 12.dp, barSpring, label = "navHPad")
-    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 60.dp else 74.dp, barSpring, label = "navHeight")
+    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 30.dp else 18.dp, barSpring, label = "navHPad")
+    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 58.dp else 68.dp, barSpring, label = "navHeight")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
@@ -197,11 +208,31 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .fillMaxWidth()
                     .height(barHeight)
                     .glassCapsule(glow)
-                    .padding(vertical = 4.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
+                val itemWidth = maxWidth / items.size.coerceAtLeast(1)
+                val bubbleWidth = (itemWidth - if (isCompact) 14.dp else 18.dp)
+                    .coerceIn(if (isCompact) 46.dp else 54.dp, if (isCompact) 58.dp else 72.dp)
+                val bubbleHeight = if (isCompact) 44.dp else 50.dp
+                val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
+                val bubbleX by androidx.compose.animation.core.animateDpAsState(
+                    targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.82f,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                    ),
+                    label = "navActiveBubbleX",
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = bubbleX)
+                        .size(width = bubbleWidth, height = bubbleHeight)
+                        .background(Color.White.copy(alpha = 0.17f), RoundedCornerShape(20.dp)),
+                )
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
                     items.forEach { entry ->
-                        BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = !isCompact, isClassic = false, onClick = entry.onClick)
+                        BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = false, isClassic = false, onClick = entry.onClick)
                     }
                 }
             }
@@ -225,34 +256,15 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            val iconBox = if (showLabel) 50.dp else 46.dp
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(iconBox)
-                    .then(
-                        if (selected && !isClassic) {
-                            Modifier
-                                .nuvioGlassSurface(
-                                    backdrop = app.tiviate.ui.glass.LocalNuvioBackdrop.current,
-                                    shape = CircleShape,
-                                    tint = Color.White.copy(alpha = 0.16f),
-                                    fallback = Color.White.copy(alpha = 0.24f),
-                                    blurRadius = 16.dp,
-                                    refractionHeight = 10.dp,
-                                    refractionAmount = 16.dp,
-                                )
-                                .border(1.dp, Tokens.Cyan.copy(alpha = 0.42f), CircleShape)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                modifier = Modifier.size(if (showLabel) 40.dp else 48.dp),
             ) {
                 Icon(
                     icon,
                     contentDescription = if (showLabel) null else label,
                     tint = tint,
-                    modifier = Modifier.size(if (isClassic) 23.dp else if (showLabel) 26.dp else 23.dp),
+                    modifier = Modifier.size(if (isClassic) 23.dp else if (showLabel) 25.dp else 27.dp),
                 )
             }
             if (showLabel) {
@@ -300,40 +312,43 @@ fun GroupChips(
         // Reddit (opolanin26): rearranging them is a tap away (Manage groups → Reorder groups).
         onManage = activeId?.let { id -> { listOpen = false; nav.push(Screen.ManageGroups(id)) } },
     ) { listOpen = false }
-    Row(Modifier.fillMaxWidth().background(Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.Transparent).padding(top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         // Pinned before the groups: scrolling them to the open group never hides it.
         if (onPlaylists != null) {
             val name = playlistName ?: t("Playlists")
-            Pill((if (name.length > 16) name.take(15) + "…" else name) + "  ▾", false, Modifier.padding(start = 12.dp).testTag("phone_playlist_chip"), onPlaylists)
+            Pill((if (name.length > 14) name.take(13) + "…" else name) + "  ▾", false, Modifier.padding(start = 10.dp).testTag("phone_playlist_chip"), onPlaylists)
         }
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
         FocusSurface(
             onClick = { listOpen = true },
             modifier = Modifier
-                .padding(start = 12.dp)
-                .height(44.dp)
+                .padding(start = if (onPlaylists == null) 10.dp else 0.dp)
+                .size(46.dp)
                 .nuvioCardGlass(
-                    shape = Tokens.PillShape,
+                    shape = CircleShape,
                     tint = Color.White.copy(alpha = 0.08f),
                     fallback = Color(0xFF1C1C1E).copy(alpha = 0.82f),
                     blurRadius = 16.dp,
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.14f), Tokens.PillShape)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                 .testTag("phone_groups_list"),
             container = Color.Transparent,
             focusedContainer = Color.White.copy(alpha = 0.20f),
-            shape = Tokens.PillShape,
+            shape = CircleShape,
             scale = 1f,
         ) {
-            Row(Modifier.align(Alignment.Center).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Text(t("Groups"), maxLines = 1, style = TextStyle(color = Color.White, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.SemiBold))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Color.White, modifier = Modifier.size(21.dp))
             }
         }
         LazyRow(
             state = state,
             modifier = Modifier.weight(1f).testTag("phone_group_chips"),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 2.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(entries) { i, e ->
@@ -434,7 +449,11 @@ fun ViewChips(
 ) {
     // Owner, 15 Dec: the playlist first, then the chips, then search. The ends stay put; the chips between them slide
     // sideways when a language's words (or a small phone) don't leave room for all.
-    Row(Modifier.fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.Transparent).padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         leading?.invoke()
         Row(Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // A second tap goes back to the channels.

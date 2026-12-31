@@ -2692,7 +2692,25 @@ private fun AppearanceSection() {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
     val settings by graph.settings.settings.collectAsStateWithLifecycle(graph.settings.latest)
+    var showAppIconPicker by remember { mutableStateOf(false) }
     fun update(transform: (AppSettings) -> AppSettings) = scope.launch { graph.settings.update(transform) }
+    if (showAppIconPicker) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showAppIconPicker = false }) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Tokens.Surface)
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(t("App icon"), style = TextStyle(color = Tokens.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold))
+                AppIconPicker()
+                app.tiviate.ui.components.ActionButton(t("Done"), { showAppIconPicker = false }, modifier = Modifier.fillMaxWidth(), primary = true, tag = "app_icon_done")
+            }
+        }
+    }
     SectionColumn {
         if (LocalFormFactor.current == FormFactor.PHONE) {
             Heading(t("Accent colour"))
@@ -2769,6 +2787,63 @@ private fun AppearanceSection() {
                 update { it.copy(backgroundTheme = theme) }
             },
         )
+        ToggleRow(
+            t("AMOLED Black"),
+            settings.backgroundTheme == app.tiviate.data.BackgroundTheme.BLACK,
+            {
+                val theme = if (settings.backgroundTheme == app.tiviate.data.BackgroundTheme.BLACK) app.tiviate.data.BackgroundTheme.DARK else app.tiviate.data.BackgroundTheme.BLACK
+                app.tiviate.ui.theme.ThemeState.background = theme
+                update { it.copy(backgroundTheme = theme) }
+            },
+            tag = "setting_amoled_black",
+            caption = t("Use pure black backgrounds for OLED screens."),
+        )
+        ToggleRow(
+            t("Glass UI (Experimental)"),
+            settings.glassUiEnabled,
+            {
+                app.tiviate.ui.theme.ThemeState.glassUiEnabled = !settings.glassUiEnabled
+                update { it.copy(glassUiEnabled = !settings.glassUiEnabled) }
+            },
+            tag = "setting_glass_ui",
+            caption = t("Turns cards, sheets and dialogs into frosted glass over the app background."),
+        )
+        ToggleRow(
+            t("Liquid glass effects"),
+            settings.liquidGlassEnabled,
+            {
+                app.tiviate.ui.theme.ThemeState.liquidGlassEnabled = !settings.liquidGlassEnabled
+                update { it.copy(liquidGlassEnabled = !settings.liquidGlassEnabled) }
+            },
+            tag = "setting_liquid_glass",
+            caption = t("Live refraction and blur on the navigation bar, sheets, player controls and cinematic surfaces."),
+        )
+        DropdownValueRow(
+            t("Glass style"),
+            settings.glassStyle.label,
+            "setting_glass_style",
+            options = app.tiviate.data.GlassStyle.entries,
+            selected = settings.glassStyle,
+            optionLabel = { it.label },
+            onSelect = { style ->
+                app.tiviate.ui.theme.ThemeState.glassStyle = style
+                update { it.copy(glassStyle = style) }
+            },
+        )
+        DropdownValueRow(
+            t("App language"),
+            settings.language?.let { tag -> app.tiviate.ui.I18n.LANGUAGES.firstOrNull { it.first == tag }?.second } ?: t("Device language"),
+            "setting_app_language",
+            options = listOf<String?>(null) + app.tiviate.ui.I18n.LANGUAGES.map { it.first },
+            selected = settings.language,
+            optionLabel = { tag -> tag?.let { code -> app.tiviate.ui.I18n.LANGUAGES.firstOrNull { it.first == code }?.second } ?: t("Device language") },
+            onSelect = { tag -> update { it.copy(language = tag) } },
+        )
+        ValueRow(
+            t("App icon"),
+            app.tiviate.AppIcons.current(androidx.compose.ui.platform.LocalContext.current).label,
+            "setting_app_icon_appearance",
+        ) { showAppIconPicker = true }
         DropdownValueRow(
             t("Font size"), settings.fontSize.label, "setting_font_size",
             options = app.tiviate.data.FontSize.entries,
@@ -2793,21 +2868,38 @@ private fun AppearanceSection() {
         )
         ToggleRow(t("Solid black info bar"), settings.solidInfoBar, { update { it.copy(solidInfoBar = !it.solidInfoBar) } }, tag = "setting_solid_info_bar")
         // Discussion #183: the info bar's words stay readable when the panels are made see-through for the guide.
-        if (!settings.solidInfoBar) ValueRow(t("Info bar transparency"), "${settings.infoBarTransparency} %", "setting_info_bar_transparency") { update { it.copy(infoBarTransparency = listOf(0, 20, 40, 60).after(it.infoBarTransparency)) } }
+        if (!settings.solidInfoBar) {
+            DropdownValueRow(
+                t("Info bar transparency"), "${settings.infoBarTransparency} %", "setting_info_bar_transparency",
+                options = listOf(0, 20, 40, 60),
+                selected = settings.infoBarTransparency,
+                optionLabel = { "$it %" },
+                onSelect = { value -> update { it.copy(infoBarTransparency = value) } },
+            )
+        }
         ToggleRow(t("Animations"), settings.animations, { update { it.copy(animations = !it.animations) } }, tag = "setting_animations")
         ToggleRow(t("Loading spinner"), settings.loadingSpinner, { update { it.copy(loadingSpinner = !it.loadingSpinner) } }, tag = "setting_loading_spinner", caption = t("The spinning wheel while a channel opens or changes."))
         Heading(t("Navigation Bar"))
-        ValueRow(
+        DropdownValueRow(
             t("Navigation bar style"),
             t(app.tiviate.ui.phone.NavBarPrefs.mode.label),
             "setting_nav_bar_mode",
-        ) {
-            app.tiviate.ui.phone.NavBarPrefs.mode = app.tiviate.ui.phone.NavBarMode.entries.after(app.tiviate.ui.phone.NavBarPrefs.mode)
-        }
+            options = app.tiviate.ui.phone.NavBarMode.entries,
+            selected = app.tiviate.ui.phone.NavBarPrefs.mode,
+            optionLabel = { t(it.label) },
+            onSelect = { mode ->
+                app.tiviate.ui.phone.NavBarPrefs.mode = mode
+                update { it.copy(navBarMode = mode.name) }
+            },
+        )
         ToggleRow(
             t("Glass glow"),
-            app.tiviate.ui.phone.NavBarPrefs.glassGlow,
-            { app.tiviate.ui.phone.NavBarPrefs.glassGlow = !app.tiviate.ui.phone.NavBarPrefs.glassGlow },
+            settings.navGlassGlow,
+            {
+                val next = !settings.navGlassGlow
+                app.tiviate.ui.phone.NavBarPrefs.glassGlow = next
+                update { it.copy(navGlassGlow = next) }
+            },
             tag = "setting_nav_bar_glow",
             caption = t("Adds soft light around the floating bar."),
         )
