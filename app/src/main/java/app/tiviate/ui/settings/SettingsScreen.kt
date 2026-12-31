@@ -2454,19 +2454,13 @@ private fun SportsSection() {
             }, tag = "setting_sports_alerts_closed", caption = t("Kick-offs, goals and final scores of the teams you follow, as notifications. Android lets Tiviate look only every 15 minutes, so an alert can come up to 15 minutes late; each look uses a little battery and data."))
             if (settings.recordingAllowed) ToggleRow(t("Record my teams' games"), settings.sports.sportsRecordTeams, { update { it.copy(sports = it.sports.copy(sportsRecordTeams = !it.sports.sportsRecordTeams)) } }, tag = "setting_sports_record_teams", caption = t("A game of a team you follow is recorded from kick-off when one of your channels shows it."))
             Heading(t("Channels for games"))
+            var countriesOpen by remember { mutableStateOf(false) }
+            ValueRow(
+                t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
+                caption = t("A game's channels from these countries come first, as their names or groups say (US |, UK:, CA)."),
+            ) { countriesOpen = true }
             val playlists by graph.playlists.playlists.collectAsStateWithLifecycle(emptyList())
             val enabled = playlists.filter { it.enabled }
-            DropdownValueRow(
-                t("Countries first"), settings.sports.sportsCountries.sorted().joinToString(", ").ifEmpty { t("None") }, "setting_sports_countries",
-                options = settings.sports.sportsCountries.toList(),
-                selected = settings.sports.sportsCountries.toList(),
-                optionLabel = { code ->
-                    val name = java.util.Locale("", code).displayCountry.takeIf { it.isNotBlank() && it != code }
-                    listOfNotNull(code, name).joinToString(" · ")
-                },
-                onSelect = { code -> update { s -> s.copy(sports = s.sports.copy(sportsCountries = if (code in s.sports.sportsCountries) s.sports.sportsCountries - code else s.sports.sportsCountries + code)) } },
-                caption = t("A game's channels from these countries come first, as their names or groups say (US |, UK:, CA)."),
-            )
             if (enabled.size > 1) {
                 val chosen = enabled.firstOrNull { it.id == settings.sports.sportsPlaylistId }
                 DropdownValueRow(
