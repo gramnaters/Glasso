@@ -169,7 +169,12 @@ fun TvTextField(
             val edge = if (rowFocused) Tokens.Cyan else Tokens.TextSecondary.copy(alpha = 0.45f)
             Row(
                 Modifier.fillMaxWidth()
-                    .background(if (pill) Tokens.Surface else Tokens.Raised, shape)
+                    .nuvioCardGlass(
+                        shape = shape,
+                        tint = if (pill) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.055f),
+                        fallback = if (pill) Tokens.Surface else Tokens.Raised,
+                        blurRadius = 18.dp,
+                    )
                     .border(1.dp, edge, shape)
                     .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                 verticalAlignment = Alignment.CenterVertically,
@@ -214,12 +219,20 @@ fun TvTextField(
         } else {
             FocusSurface(
                 onClick = { editing = true },
-                modifier = Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .nuvioCardGlass(
+                        shape = shape,
+                        tint = if (pill) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.055f),
+                        fallback = if (pill) Tokens.Surface else Tokens.Raised,
+                        blurRadius = 18.dp,
+                    )
+                    .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                 shape = shape,
                 scale = 1f,
-                // Raised, as on phones: in a dialog (Surface on Surface) an empty field didn't show at all. Search's pill
-                // stands on the screen's own background, so the Surface colour shows there.
-                container = if (pill) Tokens.Surface else Tokens.Raised,
+                // The glass modifier supplies the resting fill; this keeps the TV focus tint translucent too.
+                container = Color.Transparent,
+                focusedContainer = Color.White.copy(alpha = 0.16f),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Lead(20.dp)

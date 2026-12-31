@@ -68,6 +68,9 @@ import kotlinx.coroutines.launch
 import app.tiviate.player.PlaybackEngine
 import app.tiviate.player.PlaybackStats
 import app.tiviate.ui.components.FocusSurface
+import app.tiviate.ui.glass.LocalNuvioAmbientBackdrop
+import app.tiviate.ui.glass.nuvioCardGlass
+import app.tiviate.ui.glass.nuvioSheetGlass
 import app.tiviate.ui.theme.Tokens
 import kotlinx.coroutines.delay
 import app.tiviate.ui.t
@@ -114,7 +117,8 @@ fun ChoiceDialog(
                 FocusSurface(
                     onClick = { checked = !checked; t.onToggle(checked) },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).then(if (choices.isEmpty()) Modifier.focusRequester(first) else Modifier).testTag("picker_toggle"),
-                    container = Tokens.Raised,
+                    container = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedContainer = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
                     scale = 1.02f,
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,7 +145,10 @@ fun ChoiceDialog(
     }
     Box(Modifier.fillMaxSize().background(Tokens.ScrimSoft).testTag(tag), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(560.dp).background(Tokens.Surface, Tokens.Shape).padding(24.dp)
+            Modifier
+                .width(560.dp)
+                .nuvioCardGlass(Tokens.Shape, blurRadius = 22.dp)
+                .padding(24.dp)
                 .onFocusChanged { holdsFocus = it.hasFocus }
                 // The arrows stay in the list (Reddit: Left took the focus out, onto the screen behind); OK and Back close it.
                 .focusProperties {
@@ -161,7 +168,13 @@ fun ChoiceDialog(
 
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit, detail: String? = null) {
-    FocusSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), scale = 1.02f) {
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        scale = 1.02f,
+        container = androidx.compose.ui.graphics.Color.Transparent,
+        focusedContainer = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                 Text(label, style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize))
@@ -316,8 +329,11 @@ fun SubtitleSyncDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Tokens.Surface, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .border(1.dp, Tokens.Outline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .nuvioSheetGlass(
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        backdrop = LocalNuvioAmbientBackdrop.current,
+                    )
+                    .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .navigationBarsPadding(),
@@ -347,8 +363,13 @@ fun SubtitleSyncDialog(
                 .padding(top = if (compactLandscape) 10.dp else Tokens.SafeMargin, start = 16.dp, end = 16.dp)
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
-                .background(Tokens.Scrim, Tokens.Shape)
-                .border(1.dp, Tokens.Outline, Tokens.Shape)
+                .nuvioCardGlass(
+                    shape = Tokens.Shape,
+                    tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.34f),
+                    fallback = Tokens.Scrim,
+                    blurRadius = 22.dp,
+                )
+                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f), Tokens.Shape)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 16.dp, vertical = if (compactLandscape) 10.dp else 16.dp)
                 .onFocusChanged { holdsFocus = it.hasFocus }
