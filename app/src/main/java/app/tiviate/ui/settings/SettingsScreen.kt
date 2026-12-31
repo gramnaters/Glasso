@@ -1396,7 +1396,7 @@ internal fun <T> DropdownValueRow(
                             shape = CircleShape,
                             scale = 1f,
                             container = Tokens.Raised,
-                            modifier = Modifier.size(42.dp).testTag("${tag}_close"),
+                            modifier = Modifier.size(48.dp).testTag("${tag}_close"),
                         ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("✕", color = Tokens.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -2667,7 +2667,7 @@ private fun AppIconPicker() {
     var picked by remember { mutableStateOf(app.tiviate.AppIcons.pending(context) ?: shown) }
     val iconChoices = app.tiviate.AppIcons.all.filter { it.visible }
     FlowRow(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -2721,7 +2721,7 @@ private fun AppearanceSection() {
         if (LocalFormFactor.current == FormFactor.PHONE) {
             Heading(t("Accent colour"))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF121212)).padding(16.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tokens.Surface).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 app.tiviate.data.AccentColor.entries.chunked(3).forEach { row ->
@@ -2765,8 +2765,8 @@ private fun AppearanceSection() {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(
-                                            color = if (selected) swatchColor else Color(0xFF8E8E93),
-                                            fontSize = 11.5.sp,
+                                            color = if (selected) Tokens.Text else Tokens.TextSecondary,
+                                            fontSize = Tokens.CaptionSize,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                         ),
                                     )

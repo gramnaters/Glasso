@@ -192,14 +192,14 @@ fun PhoneHome() {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // GitHub #87: a frozen stream starts again without zapping away and back.
-                        RoundButton(Icons.Rounded.Refresh, t("Reload"), buttonSize = 40.dp, iconSize = 21.dp) { touched(); graph.player.retry() }
-                        RoundButton(Icons.Rounded.Tune, t("Options"), buttonSize = 40.dp, iconSize = 21.dp) {
+                        RoundButton(Icons.Rounded.Refresh, t("Reload"), buttonSize = 48.dp, iconSize = 22.dp) { touched(); graph.player.retry() }
+                        RoundButton(Icons.Rounded.Tune, t("Options"), buttonSize = 48.dp, iconSize = 22.dp) {
                             touched()
                             // The full player options (audio, subtitles, display, zoom, sleep…) as on TV, in fullscreen.
                             vm.open(app.tiviate.ui.player.Overlay.Options)
                             fullscreen()
                         }
-                        RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen"), buttonSize = 40.dp, iconSize = 21.dp) { touched(); fullscreen() }
+                        RoundButton(Icons.Rounded.Fullscreen, t("Fullscreen"), buttonSize = 48.dp, iconSize = 22.dp) { touched(); fullscreen() }
                     }
                     Row(
                         Modifier.align(Alignment.Center),

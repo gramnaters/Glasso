@@ -181,8 +181,8 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         dampingRatio = 0.78f,
         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
     )
-    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 30.dp else 18.dp, barSpring, label = "navHPad")
-    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 58.dp else 68.dp, barSpring, label = "navHeight")
+    val hPad by androidx.compose.animation.core.animateDpAsState(if (isCompact) 14.dp else 18.dp, barSpring, label = "navHPad")
+    val barHeight by androidx.compose.animation.core.animateDpAsState(if (isCompact) 60.dp else 68.dp, barSpring, label = "navHeight")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
@@ -212,9 +212,11 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 val itemWidth = maxWidth / items.size.coerceAtLeast(1)
-                val bubbleWidth = (itemWidth - if (isCompact) 10.dp else 18.dp)
-                    .coerceIn(if (isCompact) 44.dp else 52.dp, if (isCompact) 52.dp else 66.dp)
-                val bubbleHeight = if (isCompact) 42.dp else 48.dp
+                val bubbleWidth = (itemWidth - 8.dp)
+                    .coerceAtLeast(if (isCompact) 38.dp else 48.dp)
+                    .coerceAtMost(if (isCompact) 52.dp else 66.dp)
+                    .coerceAtMost(itemWidth)
+                val bubbleHeight = if (isCompact) 44.dp else 48.dp
                 val activeIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
                 val bubbleX by androidx.compose.animation.core.animateDpAsState(
                     targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
@@ -275,8 +277,8 @@ private fun RowScope.BarItem(icon: ImageVector, label: String, selected: Boolean
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
                         color = tint,
-                        fontSize = androidx.compose.ui.unit.TextUnit(10.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        lineHeight = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontSize = Tokens.CaptionSize,
+                        lineHeight = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp),
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                 )
@@ -328,7 +330,7 @@ fun GroupChips(
             onClick = { listOpen = true },
             modifier = Modifier
                 .padding(start = if (onPlaylists == null) 10.dp else 0.dp)
-                .size(46.dp)
+                .size(48.dp)
                 .nuvioCardGlass(
                     shape = CircleShape,
                     tint = Color.White.copy(alpha = 0.08f),
@@ -375,7 +377,7 @@ fun PlaylistSwitcher(name: String, onClick: () -> Unit) {
     FocusSurface(
         onClick = onClick,
         modifier = Modifier
-            .height(44.dp)
+            .height(48.dp)
             .widthIn(max = 150.dp)
             .nuvioCardGlass(
                 shape = Tokens.PillShape,
@@ -414,7 +416,7 @@ private fun Pill(label: String, selected: Boolean, modifier: Modifier = Modifier
     FocusSurface(
         onClick = onClick,
         modifier = modifier
-            .height(44.dp)
+            .height(48.dp)
             .nuvioCardGlass(
                 shape = Tokens.PillShape,
                 tint = if (selected) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.08f),
