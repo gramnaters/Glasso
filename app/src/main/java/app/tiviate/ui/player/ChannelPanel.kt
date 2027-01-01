@@ -699,7 +699,6 @@ internal fun ChannelRow(
                         (if (isFavorite) "★ " else "") + channel.name,
                         modifier = Modifier.weight(1f, fill = false),
                         maxLines = if (app.tiviate.ui.theme.ThemeState.twoLineNames) 2 else 1,
-                        overflow = TextOverflow.Ellipsis,
                         style = TextStyle(color = if (isPlaying) activeText else Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold),
                     )
                     ArchiveMark(channel)
