@@ -141,6 +141,11 @@ private class NuvioBackdropSourceNode(
     var backdrop: NuvioBackdrop,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
     override fun ContentDrawScope.draw() {
+        // Exact Nuvio Enhanced 1.1.0 node: paint the content to the screen first, then record a
+        // copy into the backdrop layer for glass surfaces to sample. Drawing the recorded layer
+        // back here (the old adaptation) could desync the layer and made every surface read as a
+        // flat fake tint.
+        drawContent()
         val nodeDensity = requireDensity()
         val contentScope = this
         backdrop.graphicsLayer.record {
@@ -152,7 +157,6 @@ private class NuvioBackdropSourceNode(
                 drawContext.density = previousDensity
             }
         }
-        drawLayer(backdrop.graphicsLayer)
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -279,33 +283,31 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
     val outerRimAlpha = if (glow) 0.56f else 0.30f
     val innerRimAlpha = if (glow) 0.18f else 0.10f
-    val (topAlpha, botAlpha) = when (ThemeState.glassStyle) {
-        GlassStyle.DARK -> 0.86f to 0.94f
-        GlassStyle.BALANCED -> 0.72f to 0.84f
-        GlassStyle.VIVID -> 0.54f to 0.68f
-    }
-    val frostBrush = remember(ThemeState.glassStyle) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFF282830).copy(alpha = topAlpha),
-                Color(0xFF121216).copy(alpha = botAlpha),
-            ),
-        )
-    }
+    // Nuvio Enhanced 1.1.0 floating bar material: #1C1C1E @ 40% tint over a 10dp blur with a
+    // 20dp capsule lens. The light smoked base sits BEHIND the live backdrop pass (like Nuvio's
+    // static glass layer), so the real blur/refraction stays visible instead of being covered by
+    // an opaque gradient. It only guarantees contrast if the backdrop layer is not ready.
+    val barTint = Color(0xFF1C1C1E).copy(alpha = 0.42f)
+    val barBase = Brush.verticalGradient(
+        listOf(
+            Color(0xFF232329).copy(alpha = 0.52f),
+            Color(0xFF101014).copy(alpha = 0.62f),
+        ),
+    )
     return this
+        .clip(shape)
+        .background(if (glassOn) barBase else Brush.verticalGradient(listOf(Tokens.Surface, Tokens.Surface)), shape)
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = Color.Transparent,
-            fallback = Tokens.Surface.copy(alpha = 0.92f),
-            blurRadius = 30.dp,
-            refractionHeight = 16.dp,
+            tint = barTint,
+            fallback = Tokens.Surface.copy(alpha = 0.82f),
+            blurRadius = 10.dp,
+            refractionHeight = 20.dp,
             refractionAmount = 20.dp,
             withVibrancy = true,
             withShadow = true,
         )
-        .clip(shape)
-        .background(if (glassOn) frostBrush else Brush.verticalGradient(listOf(Tokens.Surface, Tokens.Surface)), shape)
         .drawWithCache {
             val outerWidth = 1.15.dp.toPx()
             val innerWidth = 0.75.dp.toPx()
@@ -351,7 +353,13 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
         }
 }
 
-/** Nuvio/Morphe sheet material: guaranteed dark smoked frosted backing + blur so sheets are always readable. */
+/**
+ * Nuvio Enhanced 1.1.0 sheet material, ported from `nuvioSheetSurface`:
+ * container colour at 65% tint over a 24dp blur with a 16/32dp lens. A dense static frost base is
+ * painted BEHIND the live backdrop pass (the equivalent of Nuvio's `appGlassBackdrop` layer), so
+ * sheets stay readable in their own Dialog window even if the cross-window backdrop layer is not
+ * ready, while the real blur/refraction still renders on top when it is.
+ */
 @Composable
 fun Modifier.nuvioSheetGlass(
     shape: Shape,
@@ -359,27 +367,25 @@ fun Modifier.nuvioSheetGlass(
     backdrop: Backdrop? = LocalNuvioBackdrop.current,
 ): Modifier {
     val glassOn = ThemeState.glassUiEnabled
-    val sheetBrush = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFF18181E).copy(alpha = 0.90f),
-                Color(0xFF0C0C10).copy(alpha = 0.95f),
-            ),
-        )
-    }
+    val sheetBase = Brush.verticalGradient(
+        listOf(
+            Color(0xFF1B1B21).copy(alpha = 0.86f),
+            Color(0xFF0D0D12).copy(alpha = 0.92f),
+        ),
+    )
     return this
+        .clip(shape)
+        .background(if (glassOn) sheetBase else Brush.verticalGradient(listOf(containerColor, containerColor)), shape)
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = Color.Transparent,
-            fallback = containerColor.copy(alpha = 0.95f),
-            blurRadius = 30.dp,
-            refractionHeight = 14.dp,
-            refractionAmount = 24.dp,
+            tint = containerColor.copy(alpha = 0.65f),
+            fallback = containerColor,
+            blurRadius = 24.dp,
+            refractionHeight = 16.dp,
+            refractionAmount = 32.dp,
             withShadow = true,
         )
-        .clip(shape)
-        .background(if (glassOn) sheetBrush else Brush.verticalGradient(listOf(containerColor, containerColor)), shape)
         .border(0.75.dp, Color.White.copy(alpha = if (glassOn) 0.14f else 0.08f), shape)
 }
 
