@@ -184,7 +184,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val askLabel = t("Ask Tiviate")
     val searchLabel = t("Search")
     val settingsLabel = t("Settings")
-    val items = remember(selected, onHome, nav, barSettings.guideOn, library, series, barSettings.aiOn, kids, liveLabel, guideLabel, moviesLabel, seriesLabel, askLabel, searchLabel, settingsLabel) {
+    val items = remember(selected, onHome, nav, barSettings.guideOn, barSettings.aiOn, kids, liveLabel, guideLabel, searchLabel, settingsLabel) {
         buildList {
             add(NavBarEntry(Icons.Rounded.LiveTv, liveLabel, selected == PhoneTab.LIVE, "tab_live") {
                 PhoneHomeView.current = PhoneView.CHANNELS
@@ -195,21 +195,6 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     PhoneHomeView.current = PhoneView.GUIDE
                     if (!onHome) nav.replaceAll(Screen.Player)
                 })
-            }
-            if (library > 0 || selected == PhoneTab.LIBRARY) {
-                add(NavBarEntry(Icons.Rounded.Movie, moviesLabel, selected == PhoneTab.LIBRARY, "tab_library") {
-                    app.tiviate.ui.library.LibraryTab.series = false
-                    if (selected != PhoneTab.LIBRARY) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
-                })
-            }
-            if (series > 0 || selected == PhoneTab.SERIES) {
-                add(NavBarEntry(Icons.Rounded.Tv, seriesLabel, selected == PhoneTab.SERIES, "tab_series") {
-                    app.tiviate.ui.library.LibraryTab.series = true
-                    if (selected != PhoneTab.SERIES) { nav.replaceAll(Screen.Player); nav.push(Screen.Library) }
-                })
-            }
-            if (barSettings.aiOn && !kids) {
-                add(NavBarEntry(Icons.Rounded.AutoAwesome, askLabel, false, "tab_ask") { nav.push(Screen.Assistant) })
             }
             add(NavBarEntry(Icons.Rounded.Search, searchLabel, selected == PhoneTab.SEARCH, "tab_search") {
                 if (selected != PhoneTab.SEARCH) { nav.replaceAll(Screen.Player); nav.push(Screen.Search) }
@@ -236,8 +221,9 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         )
     }
     val animEnabled = ThemeState.animations
-    val hPad by animateDpAsState(if (isCompact) 14.dp else 18.dp, if (animEnabled) barSpring else snap(), label = "navHPad")
-    val barHeight by animateDpAsState(if (isCompact) 60.dp else 68.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
+    val hPad by animateDpAsState(if (isCompact) 56.dp else 18.dp, if (animEnabled) barSpring else snap(), label = "navHPad")
+    val barHeight by animateDpAsState(if (isCompact) 52.dp else 66.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
+    val barOffsetY by animateDpAsState(if (isCompact) 6.dp else 0.dp, if (animEnabled) barSpring else snap(), label = "navOffsetY")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
@@ -255,7 +241,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         }
     } else {
         Box(
-            Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
+            Modifier.fillMaxWidth().offset(y = barOffsetY).padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.layout.BoxWithConstraints(

@@ -277,22 +277,22 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     val shape = androidx.compose.foundation.shape.CircleShape
     val glassOn = ThemeState.glassUiEnabled
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
-    val outerRimAlpha = if (glow) 0.42f else 0.24f
-    val innerRimAlpha = if (glow) 0.14f else 0.08f
+    val outerRimAlpha = if (glow) 0.56f else 0.30f
+    val innerRimAlpha = if (glow) 0.18f else 0.10f
     val baseTint = when (ThemeState.glassStyle) {
-        GlassStyle.DARK -> Color(0xFF0A0A0C).copy(alpha = 0.72f)
-        GlassStyle.BALANCED -> Color(0xFF141418).copy(alpha = 0.54f)
-        GlassStyle.VIVID -> Color(0xFF1E1E24).copy(alpha = 0.36f)
+        GlassStyle.DARK -> Color(0xFF0A0A0D).copy(alpha = 0.80f)
+        GlassStyle.BALANCED -> Color(0xFF222228).copy(alpha = 0.66f)
+        GlassStyle.VIVID -> Color(0xFF3A3A44).copy(alpha = 0.50f)
     }
     return this
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
             tint = baseTint,
-            fallback = Tokens.Surface.copy(alpha = 0.90f),
-            blurRadius = 24.dp,
-            refractionHeight = 14.dp,
-            refractionAmount = 18.dp,
+            fallback = Tokens.Surface.copy(alpha = 0.92f),
+            blurRadius = 30.dp,
+            refractionHeight = 16.dp,
+            refractionAmount = 20.dp,
             withVibrancy = true,
             withShadow = true,
         )
@@ -341,7 +341,7 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
         }
 }
 
-/** Nuvio sheet material: 24 dp blur, stronger edge lens. */
+/** Nuvio/Morphe sheet material: 30 dp frost blur with dark smoked tint. */
 @Composable
 fun Modifier.nuvioSheetGlass(
     shape: Shape,
@@ -350,11 +350,11 @@ fun Modifier.nuvioSheetGlass(
 ): Modifier = nuvioGlassSurface(
     backdrop = backdrop,
     shape = shape,
-    tint = containerColor.copy(alpha = containerColor.alpha * 0.65f),
-    fallback = containerColor.copy(alpha = 0.92f),
-    blurRadius = 24.dp,
-    refractionHeight = 16.dp,
-    refractionAmount = 32.dp,
+    tint = Color(0xFF0E0E12).copy(alpha = 0.78f),
+    fallback = containerColor.copy(alpha = 0.95f),
+    blurRadius = 30.dp,
+    refractionHeight = 14.dp,
+    refractionAmount = 24.dp,
     withShadow = true,
 )
 
