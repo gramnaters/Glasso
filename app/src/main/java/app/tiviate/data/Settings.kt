@@ -94,7 +94,7 @@ enum class AccentColor(override val english: String, val argb: Long) : Labelled 
     YELLOW("Yellow", 0xFFE8E04A), LIME("Lime", 0xFFA6E04A), GREEN("Green", 0xFF45D483), TEAL("Teal", 0xFF2BC2A8),
 }
 
-enum class BackgroundTheme(override val english: String) : Labelled { DARK("Dark"), BLACK("Black"), BLUE_GREY("Blue grey") }
+enum class BackgroundTheme(override val english: String) : Labelled { DARK("Dark"), BLACK("AMOLED"), BLUE_GREY("Blue grey") }
 
 /** Nuvio-style Glass UI presets: Dark is denser, Balanced is the default, Vivid is lighter and more refractive. */
 enum class GlassStyle(override val english: String) : Labelled {
@@ -575,8 +575,8 @@ data class AppSettings(
     /** A goal of a followed team (football, hockey) pops up over any screen while Tiviate is open. */
     val goalAlerts: Boolean = true,
     // --- B2: appearance
-    val accent: AccentColor = AccentColor.CYAN,
-    val backgroundTheme: BackgroundTheme = BackgroundTheme.DARK,
+    val accent: AccentColor = AccentColor.WHITE,
+    val backgroundTheme: BackgroundTheme = BackgroundTheme.BLACK,
     /** Master glass UI switch. Off restores opaque Material surfaces. */
     val glassUiEnabled: Boolean = true,
     /** Kyant liquid refraction/blur. Off keeps the lighter static frosted material. */
@@ -1171,8 +1171,8 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         groupCounts = p[GROUP_COUNTS] ?: true,
         playlistSections = p[PLAYLIST_SECTIONS] ?: true,
         goalAlerts = p[GOAL_ALERTS] ?: true,
-        accent = enumOr(p[ACCENT], AccentColor.CYAN),
-        backgroundTheme = enumOr(p[BACKGROUND], BackgroundTheme.DARK),
+        accent = enumOr(p[ACCENT], AccentColor.WHITE),
+        backgroundTheme = enumOr(p[BACKGROUND], BackgroundTheme.BLACK),
         glassUiEnabled = p[GLASS_UI] ?: true,
         liquidGlassEnabled = p[LIQUID_GLASS] ?: true,
         glassStyle = enumOr(p[GLASS_STYLE], GlassStyle.BALANCED),

@@ -277,22 +277,22 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     val shape = androidx.compose.foundation.shape.CircleShape
     val glassOn = ThemeState.glassUiEnabled
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
-    val outerRimAlpha = (if (glow) 0.52f else 0.30f)
-    val innerRimAlpha = (if (glow) 0.16f else 0.08f)
+    val outerRimAlpha = if (glow) 0.42f else 0.24f
+    val innerRimAlpha = if (glow) 0.14f else 0.08f
     val baseTint = when (ThemeState.glassStyle) {
-        GlassStyle.DARK -> Color(0xFF0A0C12).copy(alpha = 0.52f)
-        GlassStyle.BALANCED -> Color(0xFF1A1D26).copy(alpha = 0.30f)
-        GlassStyle.VIVID -> Color(0xFFFFFFFF).copy(alpha = 0.14f)
+        GlassStyle.DARK -> Color(0xFF0A0A0C).copy(alpha = 0.72f)
+        GlassStyle.BALANCED -> Color(0xFF141418).copy(alpha = 0.54f)
+        GlassStyle.VIVID -> Color(0xFF1E1E24).copy(alpha = 0.36f)
     }
     return this
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
             tint = baseTint,
-            fallback = Tokens.Surface.copy(alpha = 0.88f),
-            blurRadius = 18.dp,
-            refractionHeight = 20.dp,
-            refractionAmount = 24.dp,
+            fallback = Tokens.Surface.copy(alpha = 0.90f),
+            blurRadius = 24.dp,
+            refractionHeight = 14.dp,
+            refractionAmount = 18.dp,
             withVibrancy = true,
             withShadow = true,
         )

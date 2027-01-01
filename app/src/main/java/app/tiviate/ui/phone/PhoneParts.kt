@@ -262,19 +262,15 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .glassCapsule(glow)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .glassCapsule(glow),
             ) {
                 val itemWidth = maxWidth / items.size.coerceAtLeast(1)
-                val bubbleWidth = (itemWidth - 8.dp)
-                    .coerceAtLeast(if (isCompact) 38.dp else 48.dp)
-                    .coerceAtMost(if (isCompact) 52.dp else 66.dp)
-                    .coerceAtMost(itemWidth)
-                val bubbleHeight = (barHeight - 8.dp).coerceAtMost(if (isCompact) 48.dp else 56.dp)
+                val bubbleWidth = itemWidth
+                val bubbleHeight = barHeight
                 val activeIndex = items.indexOfFirst { it.selected }
                 if (activeIndex >= 0) {
                     val bubbleX by animateDpAsState(
-                        targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
+                        targetValue = itemWidth * activeIndex,
                         animationSpec = if (animEnabled) bubbleSpring else snap(),
                         label = "navActiveBubbleX",
                     )
@@ -283,7 +279,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                             .align(Alignment.CenterStart)
                             .offset(x = bubbleX)
                             .size(width = bubbleWidth, height = bubbleHeight)
-                            .background(Color.White.copy(alpha = 0.17f), CircleShape),
+                            .background(Color.White.copy(alpha = 0.20f), CircleShape),
                     )
                 }
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
@@ -597,7 +593,7 @@ fun ViewChips(
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag(a.tag),
                         container = Color.Transparent,
-                        focusedContainer = Tokens.Cyan.copy(alpha = 0.22f),
+                        focusedContainer = Color.White.copy(alpha = 0.14f),
                         shape = Tokens.PillShape,
                         scale = 1f,
                     ) {
@@ -605,8 +601,7 @@ fun ViewChips(
                             Modifier
                                 .align(Alignment.Center)
                                 .height(32.dp)
-                                .background(Tokens.Cyan.copy(alpha = 0.08f), Tokens.PillShape)
-                                .border(1.dp, Tokens.Cyan.copy(alpha = 0.48f), Tokens.PillShape),
+                                .background(Color.White.copy(alpha = 0.08f), Tokens.PillShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(

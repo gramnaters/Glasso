@@ -27,8 +27,8 @@ import app.tiviate.data.LogoStyle
  * when the viewer changes a colour, transparency or style — no restart needed.
  */
 object ThemeState {
-    var accent by mutableStateOf(Color(0xFF16D9E3))
-    var background by mutableStateOf(BackgroundTheme.DARK)
+    var accent by mutableStateOf(Color(0xFFFFFFFF))
+    var background by mutableStateOf(BackgroundTheme.BLACK)
     var glassUiEnabled by mutableStateOf(true)
     var liquidGlassEnabled by mutableStateOf(true)
     var glassStyle by mutableStateOf(GlassStyle.BALANCED)
@@ -78,22 +78,22 @@ object ThemeState {
 /** Tiviate's own visual language, derived from the app logo (deep navy, blue → cyan). */
 object Tokens {
     val Background: Color get() = when (ThemeState.background) {
-        BackgroundTheme.DARK -> Color(0xFF05080F)
+        BackgroundTheme.DARK -> Color(0xFF0F0F10)
         BackgroundTheme.BLACK -> Color(0xFF000000)
         BackgroundTheme.BLUE_GREY -> Color(0xFF0F1720)
     }
     val Surface: Color get() = when (ThemeState.background) {
-        BackgroundTheme.DARK -> Color(0xFF0B1220)
+        BackgroundTheme.DARK -> Color(0xFF18181A)
         BackgroundTheme.BLACK -> Color(0xFF0B0B0B)
         BackgroundTheme.BLUE_GREY -> Color(0xFF18232E)
     }
     val Raised: Color get() = when (ThemeState.background) {
-        BackgroundTheme.DARK -> Color(0xFF121C30)
+        BackgroundTheme.DARK -> Color(0xFF222225)
         BackgroundTheme.BLACK -> Color(0xFF171717)
         BackgroundTheme.BLUE_GREY -> Color(0xFF223140)
     }
     val Outline: Color get() = when (ThemeState.background) {
-        BackgroundTheme.DARK -> Color(0xFF1E2A44)
+        BackgroundTheme.DARK -> Color(0xFF303034)
         BackgroundTheme.BLACK -> Color(0xFF282828)
         BackgroundTheme.BLUE_GREY -> Color(0xFF2E3F50)
     }
