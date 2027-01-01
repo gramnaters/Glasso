@@ -142,9 +142,6 @@ private data class NavBarEntry(
 @Composable
 fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val nav = LocalNavigator.current
-    val mode = NavBarPrefs.mode
-    val glow = NavBarPrefs.glassGlow
-    val isClassic = mode == NavBarMode.CLASSIC
     val graph = app.tiviate.ui.LocalGraph.current
     val barSettings by remember(graph) {
         graph.settings.screenSettings.map {
@@ -167,12 +164,17 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
             )
         },
     )
+    val mode = remember(barSettings.navBarMode) {
+        runCatching { NavBarMode.valueOf(barSettings.navBarMode) }.getOrDefault(NavBarMode.ADAPTIVE)
+    }
+    val glow = barSettings.navGlassGlow
+    val isClassic = mode == NavBarMode.CLASSIC
     val library by remember(graph, barSettings.pid) { graph.library.shownCount(barSettings.pid) }.collectAsStateWithLifecycle(initialValue = 0)
     val series by remember(graph, barSettings.pid) { graph.library.shownSeriesCount(barSettings.pid) }.collectAsStateWithLifecycle(initialValue = 0)
     val kids by remember(graph) { graph.profiles.kidsOn }.collectAsStateWithLifecycle(initialValue = false)
-    LaunchedEffect(barSettings.navBarMode, barSettings.navGlassGlow) {
-        NavBarPrefs.mode = runCatching { NavBarMode.valueOf(barSettings.navBarMode) }.getOrDefault(NavBarMode.ADAPTIVE)
-        NavBarPrefs.glassGlow = barSettings.navGlassGlow
+    LaunchedEffect(mode, glow) {
+        NavBarPrefs.mode = mode
+        NavBarPrefs.glassGlow = glow
     }
 
     val liveLabel = t("Live")

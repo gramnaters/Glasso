@@ -376,11 +376,10 @@ private fun PhoneSettings() {
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(app.tiviate.ui.glass.LocalNuvioBackdrop provides settingsGlass) {
-    Column(Modifier.fillMaxSize().testTag("settings_screen")) {
+    Box(Modifier.fillMaxSize().testTag("settings_screen")) {
     Column(
         Modifier
-            .weight(1f)
-            .fillMaxWidth()
+            .fillMaxSize()
             .nuvioBackdropSource(settingsGlass)
             .padding(horizontal = 16.dp),
     ) {
@@ -428,7 +427,9 @@ private fun PhoneSettings() {
         // The tabs stay at the foot (owner, 15 Dec); out of the way while the keyboard is up (API keys, the guide's links).
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         if (!androidx.compose.foundation.layout.WindowInsets.isImeVisible) {
-            app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SETTINGS)
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                app.tiviate.ui.phone.PhoneBottomBar(app.tiviate.ui.phone.PhoneTab.SETTINGS)
+            }
         }
     }
     }

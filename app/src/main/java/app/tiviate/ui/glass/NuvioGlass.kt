@@ -192,25 +192,25 @@ fun Modifier.nuvioGlassSurface(
     val liquid = ThemeState.liquidGlassEnabled
     val transparencyFactor = (1f - ThemeState.transparency / 100f).coerceIn(0.25f, 1f)
     val blurFactor = when (style) {
-        GlassStyle.DARK -> 1.15f
+        GlassStyle.DARK -> 1.45f
         GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 0.85f
+        GlassStyle.VIVID -> 0.72f
     }
     val refractionFactor = when (style) {
-        GlassStyle.DARK -> 0.80f
+        GlassStyle.DARK -> 0.65f
         GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 1.15f
+        GlassStyle.VIVID -> 1.45f
     }
     val tintFactor = when (style) {
-        GlassStyle.DARK -> 1.35f
+        GlassStyle.DARK -> 1.75f
         GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 0.82f
+        GlassStyle.VIVID -> 0.55f
     }
-    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor * transparencyFactor).coerceIn(0f, 1f))
+    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor * transparencyFactor).coerceIn(0f, 0.94f))
     val staticAlpha = when (style) {
-        GlassStyle.DARK -> 0.90f
+        GlassStyle.DARK -> 0.93f
         GlassStyle.BALANCED -> 0.76f
-        GlassStyle.VIVID -> 0.68f
+        GlassStyle.VIVID -> 0.56f
     } * transparencyFactor
     val effectiveBlur = blurRadius * blurFactor
     val lensEnabled = liquid && enableLens
@@ -277,36 +277,65 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     val shape = androidx.compose.foundation.shape.CircleShape
     val glassOn = ThemeState.glassUiEnabled
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
-    val rimTopAlpha = 0.27f * if (glow) 1f else 0.55f
+    val outerRimAlpha = (if (glow) 0.52f else 0.30f)
+    val innerRimAlpha = (if (glow) 0.16f else 0.08f)
+    val baseTint = when (ThemeState.glassStyle) {
+        GlassStyle.DARK -> Color(0xFF0A0C12).copy(alpha = 0.52f)
+        GlassStyle.BALANCED -> Color(0xFF1A1D26).copy(alpha = 0.30f)
+        GlassStyle.VIVID -> Color(0xFFFFFFFF).copy(alpha = 0.14f)
+    }
     return this
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = Tokens.Raised.copy(alpha = 0.42f),
+            tint = baseTint,
             fallback = Tokens.Surface.copy(alpha = 0.88f),
-            blurRadius = 10.dp,
+            blurRadius = 18.dp,
             refractionHeight = 20.dp,
-            refractionAmount = 20.dp,
+            refractionAmount = 24.dp,
+            withVibrancy = true,
             withShadow = true,
         )
         .drawWithCache {
-            val width = 0.75.dp.toPx()
-            val radius = (size.height / 2f - width / 2f).coerceAtLeast(0f)
-            val cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius)
-            val topLeft = Offset(width / 2f, width / 2f)
-            val strokeSize = androidx.compose.ui.geometry.Size(
-                (size.width - width).coerceAtLeast(0f),
-                (size.height - width).coerceAtLeast(0f),
+            val outerWidth = 1.15.dp.toPx()
+            val innerWidth = 0.75.dp.toPx()
+            val inset = outerWidth + innerWidth * 0.8f
+            val outerRadius = (size.height / 2f - outerWidth / 2f).coerceAtLeast(0f)
+            val innerRadius = (size.height / 2f - inset).coerceAtLeast(0f)
+            val outerCorner = androidx.compose.ui.geometry.CornerRadius(outerRadius)
+            val innerCorner = androidx.compose.ui.geometry.CornerRadius(innerRadius)
+            val outerTopLeft = Offset(outerWidth / 2f, outerWidth / 2f)
+            val outerSize = androidx.compose.ui.geometry.Size(
+                (size.width - outerWidth).coerceAtLeast(0f),
+                (size.height - outerWidth).coerceAtLeast(0f),
             )
-            val stroke = Stroke(width)
-            val brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = rimTopAlpha), Color.White.copy(alpha = 0.02f)),
+            val innerTopLeft = Offset(inset, inset)
+            val innerSize = androidx.compose.ui.geometry.Size(
+                (size.width - inset * 2f).coerceAtLeast(0f),
+                (size.height - inset * 2f).coerceAtLeast(0f),
             )
-            onDrawBehind {
+            val outerStroke = Stroke(outerWidth)
+            val innerStroke = Stroke(innerWidth)
+            val outerBrush = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = outerRimAlpha),
+                    Color.White.copy(alpha = outerRimAlpha * 0.28f),
+                    Color.White.copy(alpha = outerRimAlpha * 0.48f),
+                ),
+            )
+            val innerBrush = Brush.verticalGradient(
+                listOf(
+                    Color.Black.copy(alpha = innerRimAlpha * 1.4f),
+                    Color.White.copy(alpha = innerRimAlpha * 0.35f),
+                ),
+            )
+            onDrawWithContent {
+                drawContent()
                 if (glassOn) {
-                    drawRoundRect(brush = brush, topLeft = topLeft, size = strokeSize, cornerRadius = cornerRadius, style = stroke)
+                    drawRoundRect(brush = outerBrush, topLeft = outerTopLeft, size = outerSize, cornerRadius = outerCorner, style = outerStroke)
+                    drawRoundRect(brush = innerBrush, topLeft = innerTopLeft, size = innerSize, cornerRadius = innerCorner, style = innerStroke)
                 } else {
-                    drawRoundRect(color = rimColorOff, topLeft = topLeft, size = strokeSize, cornerRadius = cornerRadius, style = stroke)
+                    drawRoundRect(color = rimColorOff, topLeft = outerTopLeft, size = outerSize, cornerRadius = outerCorner, style = outerStroke)
                 }
             }
         }
