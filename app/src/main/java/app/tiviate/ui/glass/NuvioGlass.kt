@@ -279,16 +279,24 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
     val outerRimAlpha = if (glow) 0.56f else 0.30f
     val innerRimAlpha = if (glow) 0.18f else 0.10f
-    val baseTint = when (ThemeState.glassStyle) {
-        GlassStyle.DARK -> Color(0xFF0A0A0D).copy(alpha = 0.80f)
-        GlassStyle.BALANCED -> Color(0xFF222228).copy(alpha = 0.66f)
-        GlassStyle.VIVID -> Color(0xFF3A3A44).copy(alpha = 0.50f)
+    val (topAlpha, botAlpha) = when (ThemeState.glassStyle) {
+        GlassStyle.DARK -> 0.86f to 0.94f
+        GlassStyle.BALANCED -> 0.72f to 0.84f
+        GlassStyle.VIVID -> 0.54f to 0.68f
+    }
+    val frostBrush = remember(ThemeState.glassStyle) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF282830).copy(alpha = topAlpha),
+                Color(0xFF121216).copy(alpha = botAlpha),
+            ),
+        )
     }
     return this
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = baseTint,
+            tint = Color.Transparent,
             fallback = Tokens.Surface.copy(alpha = 0.92f),
             blurRadius = 30.dp,
             refractionHeight = 16.dp,
@@ -296,6 +304,8 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
             withVibrancy = true,
             withShadow = true,
         )
+        .clip(shape)
+        .background(if (glassOn) frostBrush else Brush.verticalGradient(listOf(Tokens.Surface, Tokens.Surface)), shape)
         .drawWithCache {
             val outerWidth = 1.15.dp.toPx()
             val innerWidth = 0.75.dp.toPx()
@@ -341,22 +351,37 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
         }
 }
 
-/** Nuvio/Morphe sheet material: 30 dp frost blur with dark smoked tint. */
+/** Nuvio/Morphe sheet material: guaranteed dark smoked frosted backing + blur so sheets are always readable. */
 @Composable
 fun Modifier.nuvioSheetGlass(
     shape: Shape,
     containerColor: Color = Tokens.Surface,
     backdrop: Backdrop? = LocalNuvioBackdrop.current,
-): Modifier = nuvioGlassSurface(
-    backdrop = backdrop,
-    shape = shape,
-    tint = Color(0xFF0E0E12).copy(alpha = 0.78f),
-    fallback = containerColor.copy(alpha = 0.95f),
-    blurRadius = 30.dp,
-    refractionHeight = 14.dp,
-    refractionAmount = 24.dp,
-    withShadow = true,
-)
+): Modifier {
+    val glassOn = ThemeState.glassUiEnabled
+    val sheetBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF18181E).copy(alpha = 0.90f),
+                Color(0xFF0C0C10).copy(alpha = 0.95f),
+            ),
+        )
+    }
+    return this
+        .nuvioGlassSurface(
+            backdrop = backdrop,
+            shape = shape,
+            tint = Color.Transparent,
+            fallback = containerColor.copy(alpha = 0.95f),
+            blurRadius = 30.dp,
+            refractionHeight = 14.dp,
+            refractionAmount = 24.dp,
+            withShadow = true,
+        )
+        .clip(shape)
+        .background(if (glassOn) sheetBrush else Brush.verticalGradient(listOf(containerColor, containerColor)), shape)
+        .border(0.75.dp, Color.White.copy(alpha = if (glassOn) 0.14f else 0.08f), shape)
+}
 
 /** Small Nuvio card/chip glass recipe. Set [allowLiveLens] to false for dense small chips/rows. */
 @Composable
