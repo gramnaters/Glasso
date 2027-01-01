@@ -2,6 +2,122 @@
 
 All notable changes to Tiviate. Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.6.4 — 2027-01-01
+
+### New
+- **Films and series of an M3U playlist** (Reddit, pruebasa and Expensive-Elk3791) show in Movies & Series, also without a
+  panel's login. An Xtream panel's own film links leave Live TV; other film files (mkv, mp4, avi…) show in both places.
+  Favourites, films in own groups and hidden, locked or kids groups stay on Live TV as they were. Settings → Playlists →
+  What to load turns this off: with Movies or Series off, they are channels as before.
+- **Zoom in steps of 5 %** (report 668).
+
+### Changed
+- **A new video decoder for each picture size** on Amlogic and Nvidia boxes and with Android's software decoders (reports
+  642, 643, 647, 649, 680, 694, 695, 709, 717): the one kept from the channel before broke there. Other boxes learn it when it happens.
+
+### Fixed
+- **The Sports page closed the app** when a competition was listed in two seasons (reports 646 to 731).
+- **Slow motion that never ended** (GitHub #224, Reddit, Christian3x): on a box a little too slow for a channel, 1.6.3 showed every late
+  picture and never caught up. Pictures more than half a second late are left out again.
+- **A jerking picture** (reports 651, 657, 660, 667) is started again once with a new decoder, and with both fields of an
+  interlaced picture sent together, also in HLS. What helped is kept for the other channels.
+- **A picture that stops while the sound goes on** (report 704): the new decoder gets both fields together. When the stream's own
+  pictures are behind its sound (report 675), the decoder stays.
+- **Channels without IDR pictures** (GitHub #241) get their own decoder, so they no longer break the next channel's picture.
+- **The software decoder where it is too slow** (reports 672, 706): the device's own comes back.
+- **Pictures far out of order** on MediaTek (reports 681, 682, 698): a fresh decoder first, another one only when that doesn't last.
+- **The TV stayed in Dolby Vision or HDR** under the menus after a film (GitHub #231).
+- **Damaged Dolby Digital sound** ended the channel (reports 644, 649, 663, 678): the damaged parts are now left out.
+- **A second player that was only slow** (report 654) can be used again.
+- **A player still starting** was taken for one that hangs (reports 703, 714).
+- **Live lists of two servers behind one address** (reports 662, 710), while watching and recording, and recordings of
+  channels whose list address stops after some minutes (GitHub #238).
+- **Rewind with quick channel changes** (reports 540, 655): the buffer of the channel before went on writing.
+- **Stalker portals** that stop after a day (GitHub #142) or give no channels at …/stalker_portal/c/ (report 656), and links refused once.
+- **A guide update that never ended on slow boxes** (report 734): Android stops background work after 10 minutes, and each time it
+  began with the first guide again, all day long, which held up channel changes. It now goes on with the guides it didn't get to.
+- **Guide matching** needs far less memory with big guides (report 648), which closed the app.
+- **Very long playlists** (report 699: 169,886 channels) closed the app while the guide was linked.
+- **"Loop lists" in the guide** (Reddit, Djjubee): Up on the first channel reaches the last one, past the tabs.
+
+## 1.6.3 — 2026-12-31
+
+### New
+- **Stalker portals show when the subscription ends** (Reddit, kaczi99), in Settings → Playlists, when the portal says so.
+- **Growing jumps in films** (discussion #225): Left/Right on the picture jumps further the longer it is held or the
+  quicker it is pressed, with the seek bar's own steps. One press jumps as before.
+- **The bitrate in the info bar** (Reddit, Beneficial_Pool7643): measured from what comes in, next to the resolution and
+  frame rate. "OK shows the info bar" in Settings opens it with OK.
+- **Volume up and Volume down for the remote's buttons** (asked on the website), also for Left and Right in the advanced mode. Held, the
+  volume keeps going.
+- **The time of day when live TV is rewound** (universam1), next to how far behind live it is.
+
+### Changed
+- **The clock over the video** (discussion #229) sits closer to the corner, without a box: white with a dark shadow.
+- **The info bar shows after a channel is picked from the list** (asked on the website), as it does with CH+ and CH−.
+- **Hidden scores** (discussion #184): finished games are left out of Today, Tomorrow and My teams.
+- **Fewer problem reports**: what the app cured by itself (a new decoder, its own sound decoder, fields sent together) is
+  written in the log only. A report goes when the cure didn't help.
+
+### Fixed
+- **Assign guide** (Reddit, Djjubee; report 501): the focus fell to the channel list behind, so no guide could be picked.
+- **Up on the first channel goes to the last one** also in long lists (Reddit, Djjubee).
+- **A programme opened in the phone's guide** only dims the guide (GitHub #210), it no longer hides it.
+- **Slow channels with a short restart time** (GitHub #230, reports 555, 556): "Restart a channel stuck loading after 5 s"
+  threw away what was still arriving. While data comes in, a channel now gets 20 s.
+- **The last picture stays longer** (Reddit, Beneficial_Pool7643): up to 10 seconds instead of 5 on slow channels.
+- **Pictures out of order** (15 reports): fields are joined only where the channel has fields, and a stream whose own times
+  are wrong no longer gets another decoder.
+- **Frozen picture** (report 499): pictures left out as late, or a screen that is not there, don't count as a frozen decoder.
+- **Stuck channels** (reports 500, 526, 542, 545, 561): the decoder that is really stuck is changed, not the other one; a
+  software decoder that turns out too slow gives way to the device's again.
+- **A recording whose first connection the server drops** (report 533) is tried three more times.
+- **Jerky picture on some boxes** (reports 506, 513): the box's decoder gave single pictures too late, and the player left
+  them out without a word. They are put back in their place now.
+- **Boxes that are always a little late** (reports 514, 548) show up to 25 pictures a second instead of 10.
+- **The remote hangs on some channels** (report 507): a decoder that never answers no longer holds the next channels. The
+  player is made anew after 6 seconds, or at once when you leave the channel, with a fresh screen to draw on.
+- **Channels that load and never show a picture** (reports 500, 532, 553, 564, 580, 584, 615, 621): on some boxes the
+  decoder handed on from the last channel gave no picture. The channel gets a new one after 5 seconds, and every channel
+  after it one of its own.
+- **Black between channels of different picture sizes** (Reddit, Beneficial_Pool7643): the last picture stays until the new
+  one has its size.
+- **Check for updates** (Reddit, SignificanceWhole512): when GitHub's list doesn't answer, the release page is asked. A
+  download that breaks goes on where it stopped, and one that is complete is not fetched again (reports 576, 577).
+- **Recording a Stalker channel** (report 594) ended at 0 MB: the portal is now asked for the channel's link, also when
+  the recording starts by itself.
+- **Dolby channels without a keyframe** (GitHub #221) start after 3 seconds instead of 20, also with the sound passed through.
+- **Interlaced channels lost pictures without a word** (reports 538, 580, 615, 622, 625, 634; SileC, discussion #208), on
+  Amlogic boxes above all: two pictures meant for the same moment of the screen, and one of them was left out. On some
+  channels that was every second one, on others a small jerk every few seconds. Each now gets a moment of its own.
+- **Films match the refresh rate too** (GitHub #231), not only live channels.
+- **A film no longer starts over** when the player has to be made anew (another speed, another decoder).
+- **"Change details" keeps what was typed** (discussion #233) when a playlist couldn't be loaded.
+- **The second player gets more time on slow boxes** (reports 579, 614): one slow answer no longer rules it out until the
+  app starts again.
+- **A sound track the app can't read for a moment** (reports 589, 625) reconnects instead of ending the channel.
+- **Smoother lists while a playlist updates** (Reddit, Djjubee; report 501): the update leaves the processor to the screen,
+  as the guide's already did.
+- **A long rewind of live TV** (discussion #225, universam1) no longer reconnects and jumps back to live.
+
+## 1.6.2 — 2026-12-30
+
+### New
+- **Long names scroll** (reports 493, 494): a name cut off with "…" scrolls by while its row is focused, so all of it can
+  be read: channels and programmes in the channel list and the guide, groups, search results, episodes, the lists in
+  Settings, and the info bar. Three times, then it rests; not with animations off, nor for names given two lines.
+- **The last picture stays while the next channel loads** (Reddit, Beneficial_Pool7643): many TVs cleared the video on
+  every switch, so it went through black. A still of the last picture now bridges it until the new channel's first one
+  (5 seconds at most), also when zapping through several channels. Settings → Playback → "Black screen while switching
+  channels" still gives black.
+
+### Fixed
+- **Channels play again after the second player hangs** (reports 489, 496): a second player (mpv) that stopped answering
+  kept hold of the screen, and every channel after it failed with "unsupported format" for minutes. The usual player now
+  gets a fresh screen at once, and a second player that wakes up later stays quiet.
+- **Fewer reports about things the app can't change** (report 495): a recording that stops because the channel is
+  protected or the server refused it is written in the log, not sent as a problem.
+
 ## 1.6.1 — 2026-12-30
 
 ### Fixed

@@ -75,6 +75,7 @@ import app.tiviate.ui.components.Spinner
 import app.tiviate.ui.player.Choice
 import app.tiviate.ui.player.ChoiceDialog
 import app.tiviate.ui.player.SeekBar
+import app.tiviate.ui.player.SeekStreak
 import app.tiviate.ui.player.SubtitleSyncDialog
 import app.tiviate.ui.player.ToggleChoice
 import app.tiviate.ui.player.VideoSlot
@@ -104,6 +105,7 @@ fun VodPlayerScreen(item: VodPlay) {
     val touch = LocalFormFactor.current != FormFactor.TV
     val settings by graph.settings.screenSettings.collectAsStateWithLifecycle(graph.settings.latest)
     val playback by engine.state.collectAsStateWithLifecycle()
+    app.tiviate.ui.player.MatchRefreshRate(settings.matchRefreshRate, playback.frameRate) // GitHub #231: it was for live TV only
     val ended by graph.player.vodEnded.collectAsState()
     var controls by remember { mutableStateOf(true) }
     var touchedAt by remember { mutableLongStateOf(0L) }
@@ -259,6 +261,8 @@ fun VodPlayerScreen(item: VodPlay) {
     // Seeking keeps the focus on the picture (so Left/Right go on seeking); OK, Up and Down move it to the buttons.
     var toButtons by remember { mutableIntStateOf(0) }
     var rootFocused by remember { mutableStateOf(false) }
+    val streak = remember { SeekStreak() }
+    fun pictureSeek(key: AndroidKeyEvent, back: Boolean) { streak.step(back, key.repeatCount > 0, key.eventTime)?.let(engine::seekBy) }
     LaunchedEffect(controls) { if (!controls && stillWatching == null) focusSoon(root) }
     LaunchedEffect(toButtons) { if (toButtons > 0) focusSoon(pause) }
     LaunchedEffect(item) { focusSoon(root) } // per item: the next episode comes on in this same screen
@@ -281,8 +285,8 @@ fun VodPlayerScreen(item: VodPlay) {
                     AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { engine.seekBy(STEP_MS); controls = true; touched(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> { engine.togglePause(); controls = true; touched(); true }
                     // Left/Right seek while the picture has the focus; on the buttons they move between them.
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (rootFocused) { engine.seekBy(-STEP_MS); controls = true; touched(); true } else { touched(); false }
-                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (rootFocused) { engine.seekBy(STEP_MS); controls = true; touched(); true } else { touched(); false }
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (rootFocused) { pictureSeek(e.nativeKeyEvent, back = true); controls = true; touched(); true } else { touched(); false }
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (rootFocused) { pictureSeek(e.nativeKeyEvent, back = false); controls = true; touched(); true } else { touched(); false }
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN,
                     AndroidKeyEvent.KEYCODE_MENU -> if (rootFocused) { controls = true; touched(); toButtons++; true } else { touched(); false }
                     else -> false

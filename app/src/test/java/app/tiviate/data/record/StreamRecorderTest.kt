@@ -1,5 +1,6 @@
 package app.tiviate.data.record
 
+import app.tiviate.data.stalker.StalkerLinks
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -41,6 +42,23 @@ class StreamRecorderTest {
         var ext = ""
         runBlocking { recorder.record(server.url(path).toString(), "Tiviate-test", emptyMap(), untilMs, open = { e -> ext = e; out }, openMaster = ::newMaster, fromMs = fromMs) }
         return ext to out.toString(Charsets.UTF_8)
+    }
+
+    /** Report 594: a Stalker channel's link is only its name; every connection asks the portal for a real one. */
+    @Test
+    fun aStalkerChannelIsRecordedFromThePortalsLinks() {
+        var asked = 0
+        StalkerLinks.resolve = { link -> assertEquals("stalker://3/live?cmd=x", link); server.url("/real/${++asked}.ts").toString() }
+        try {
+            routes["/real/1.ts"] = { body("ONE") }
+            routes["/real/2.ts"] = { now = 10_000; body("TWO") }
+            val out = ByteArrayOutputStream()
+            runBlocking { recorder.record("stalker://3/live?cmd=x", "MAG", emptyMap(), 9_000, open = { out }, openMaster = ::newMaster) }
+            assertEquals("ONE", out.toString(Charsets.UTF_8).take(3))
+            assertEquals(2, asked)
+        } finally {
+            StalkerLinks.resolve = { null }
+        }
     }
 
     private fun newMaster() = File(temp.newFolder(), StreamRecorder.LIST)
@@ -102,6 +120,22 @@ class StreamRecorderTest {
      * Report 435 (nobef): the server sends each viewer on to a session address, and the lists' links are relative to that
      * one. Resolved against the address asked for, every list and segment was missed and the recording ended at once.
      */
+    /** Report 533: the server closed the first connection without an answer (an account's connection not free yet). */
+    @Test
+    fun aFirstConnectionThatIsDroppedIsTriedAgain() {
+        var asked = 0
+        routes["/live"] = { if (asked++ < 2) MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST) else body("LIVE") }
+        assertTrue(record("/live", untilMs = now + 10_000).second.startsWith("LIVE"))
+    }
+
+    @Test
+    fun theLogsReasonNamesNoLinkServerOrFile() {
+        assertEquals("unexpected end of stream on •", Recordings.reasonForLog("unexpected end of stream on http://tv.example.com:8080/..."))
+        assertEquals("•: open failed: EROFS (Read-only file system)", Recordings.reasonForLog("/storage/1A2B/Movies/Star Sport 1.ts: open failed: EROFS (Read-only file system)"))
+        assertEquals("Failed to connect to •", Recordings.reasonForLog("Failed to connect to 10.0.0.1:80"))
+        assertEquals("HTTP 403", Recordings.reasonForLog("HTTP 403"))
+    }
+
     @Test
     fun hlsBehindARedirectResolvesItsLinksWhereTheListCameFrom() {
         routes["/tve/index.m3u8"] = { MockResponse().setResponseCode(302).setHeader("Location", "/s1/tve/index.m3u8") }
@@ -465,5 +499,33 @@ class StreamRecorderTest {
         routes["/movie/u/p/a.ts"] = { body("[a]") }
         routes["/movie/u/p/b.ts"] = { body("[b]") }
         assertEquals("ts" to "[a][b]", download("/movie/u/p/8.m3u8"))
+    }
+
+    private fun follow(live: Hls.Follower, first: Long, vararg names: String): List<String> =
+        live.fresh(Hls.media("#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:$first\n" + names.joinToString("") { "#EXTINF:4,\n$it\n" }, "http://h/x/l.m3u8"))
+            .map { (if (it.discontinuity) "|" else "") + it.uri.substringAfterLast('/') }
+
+    /** Reports 662, 710: servers behind one address that number the same list differently. */
+    @Test
+    fun aLiveListIsFollowedWhateverItsServersCallItsParts() {
+        val live = Hls.Follower()
+        assertEquals(listOf("a.ts", "b.ts", "c.ts"), follow(live, 100, "a.ts", "b.ts", "c.ts"))
+        assertEquals("ahead by 7", listOf("d.ts"), follow(live, 108, "b.ts", "c.ts", "d.ts"))
+        assertEquals("the first server again, behind", emptyList<String>(), follow(live, 100, "a.ts", "b.ts", "c.ts"))
+        assertEquals(listOf("e.ts?t=2"), follow(live, 102, "c.ts?t=2", "d.ts?t=2", "e.ts?t=2"))
+        assertEquals("a list that never counts on", listOf("f.ts"), follow(live, 102, "d.ts", "e.ts", "f.ts"))
+    }
+
+    @Test
+    fun namesUsedInTurnAndListsStartedOverAreFollowedToo() {
+        val live = Hls.Follower()
+        follow(live, 10, "0.ts", "1.ts", "2.ts", "3.ts")
+        assertEquals(listOf("4.ts", "0.ts"), follow(live, 12, "2.ts", "3.ts", "4.ts", "0.ts"))
+        assertEquals(listOf("1.ts", "2.ts"), follow(live, 14, "4.ts", "0.ts", "1.ts", "2.ts"))
+        assertEquals("a restarted encoder: on after a break", listOf("|n0.ts", "n1.ts"), follow(live, 0, "n0.ts", "n1.ts"))
+        assertEquals(listOf("n2.ts"), follow(live, 1, "n1.ts", "n2.ts"))
+        val one = Hls.Follower()
+        assertEquals(listOf("p?n=5"), follow(one, 5, "p?n=5"))
+        assertEquals("told apart by what follows the ? only: by number", listOf("p?n=6"), follow(one, 6, "p?n=6"))
     }
 }

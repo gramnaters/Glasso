@@ -66,7 +66,9 @@ enum class PlaybackIssue(val title: String, val body: String, val retry: RetryPo
          * playing that format a moment ago. Those reconnect (GitHub #217, reports 447, 449, 456).
          */
         fun classify(httpStatus: Int?, errorCode: Int, played: Boolean = false): PlaybackIssue = when {
-            played && httpStatus == null && (errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+            // Reports 589, 625: hours in, a damaged piece of Dolby sound read as a format with no name ("Sample MIME type is null").
+            played && httpStatus == null && (errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                 errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) -> UNKNOWN
             errorCode in PlaybackException.ERROR_CODE_DRM_UNSPECIFIED..PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED -> DRM_REFUSED
             httpStatus == 458 || httpStatus == 407 || httpStatus == 429 || httpStatus == 509 -> ACCOUNT_BUSY
@@ -96,11 +98,12 @@ class StallWatchdog(var bufferingLimitMs: Long = 20_000, private val frozenLimit
     private var lastPosition: Long = Long.MIN_VALUE
     private var lastAdvanceAt: Long? = null
 
-    /** Returns true when the stream should be re-prepared. */
-    fun onSample(nowMs: Long, isPlaying: Boolean, isBuffering: Boolean, positionMs: Long): Boolean {
+    /** Returns true when the stream should be re-prepared. [arriving]: data came in since the last sample, too little to play yet. */
+    fun onSample(nowMs: Long, isPlaying: Boolean, isBuffering: Boolean, positionMs: Long, arriving: Boolean = false): Boolean {
         if (isBuffering) {
             val since = bufferingSince ?: nowMs.also { bufferingSince = it }
-            if (nowMs - since >= bufferingLimitMs) return trigger()
+            // GitHub #230 (restart after 5 s): each restart threw away the half-loaded piece, so the channel never filled up.
+            if (nowMs - since >= bufferingLimitMs && !(arriving && nowMs - since < ARRIVING_LIMIT_MS)) return trigger()
         } else {
             bufferingSince = null
         }
@@ -128,6 +131,11 @@ class StallWatchdog(var bufferingLimitMs: Long = 20_000, private val frozenLimit
         reset()
         return true
     }
+
+    private companion object {
+        /** A stream that is still arriving gets at least the usual 20 s, however short the viewer's restart time is. */
+        const val ARRIVING_LIMIT_MS = 20_000L
+    }
 }
 
 /**
@@ -141,16 +149,42 @@ class FrozenPictureWatch(private val limitMs: Long = 6_000) {
 
     fun reset() { frames = -1L }
 
-    /** True when no new frame was shown for [limitMs] while playback moved on by about as much. */
-    fun onSample(nowMs: Long, playing: Boolean, framesShown: Long, positionMs: Long): Boolean {
-        if (!playing || framesShown != frames) {
-            frames = framesShown
+    /**
+     * True when the decoder gave no picture for [limitMs] while playback moved on by about as much. [leftOut]: pictures it gave
+     * that came too late or had no screen to go to. It works then, and another one changes nothing (report 499: 332 late).
+     */
+    fun onSample(nowMs: Long, playing: Boolean, framesShown: Long, positionMs: Long, leftOut: Long = 0): Boolean {
+        val given = framesShown + leftOut
+        if (!playing || given != frames) {
+            frames = given
             since = nowMs
             position = positionMs
             return false
         }
         return nowMs - since >= limitMs && positionMs - position >= limitMs - 1_000
     }
+}
+
+/**
+ * The decoder gave its pictures, and nearly all lay before the place playback started at (report 675: 248 of 249): the
+ * stream's own times are wrong, and another decoder changes nothing.
+ */
+fun picturesBeforeStart(taken: Int, shown: Int, leftOut: Int): Boolean = taken >= 50 && shown <= 1 && leftOut * 10 >= taken * 9
+
+enum class StuckDecoder { PICTURE, SOUND }
+
+/**
+ * The decoder that holds a stream up which is downloaded but doesn't play, from what each was given and gave out; null when
+ * neither does. In reports 526, 542, 545 and 561 both had given out nearly all they took in, so another decoder couldn't help.
+ * [deviceSound]: the device's own Dolby, DTS or MP2 decoder plays the sound. The picture waits for the sound's clock, so one
+ * stuck there stops both (kaczi99: "Prefer software video decoder" didn't help), and it goes first.
+ */
+fun stuckDecoder(pictureIn: Int, pictureOut: Int, soundIn: Int, soundOut: Int, deviceSound: Boolean): StuckDecoder? = when {
+    soundIn > 0 && soundOut == 0 -> StuckDecoder.SOUND // report 500: the first picture was out and waited for the sound
+    pictureOut > 1 -> null
+    deviceSound -> StuckDecoder.SOUND
+    pictureIn > 0 -> StuckDecoder.PICTURE
+    else -> null
 }
 
 /**
@@ -195,6 +229,12 @@ class OutOfOrderWatch(private val limit: Int = 20, private val windowUs: Long = 
     private var windowStartUs = UNSET
     private var back = 0
     private var reported = false
+    /** The times given last, to see how many places too late a picture comes. */
+    private val given = LongArray(MAX_PLACES) { UNSET }
+    private var next = 0
+    /** The most places a picture came too late: so many must be kept back to put them in order ([OrderedCodec]). */
+    @Volatile var places = 0
+        private set
 
     @Synchronized
     fun reset() {
@@ -202,9 +242,11 @@ class OutOfOrderWatch(private val limit: Int = 20, private val windowUs: Long = 
         windowStartUs = UNSET
         back = 0
         reported = false
+        given.fill(UNSET)
+        places = 0
     }
 
-    /** The picture shown at [presentationTimeUs]. True once, when [limit] pictures came out of order within the window. */
+    /** The picture given out at [presentationTimeUs], shown or not. True once, when [limit] pictures came out of order within the window. */
     @Synchronized
     fun onFrame(presentationTimeUs: Long): Boolean {
         val last = lastUs
@@ -214,13 +256,22 @@ class OutOfOrderWatch(private val limit: Int = 20, private val windowUs: Long = 
             windowStartUs = presentationTimeUs
             back = 0
         }
-        if (last != UNSET && presentationTimeUs < last && last - presentationTimeUs < 1_000_000) back++
+        if (last != UNSET && presentationTimeUs < last && last - presentationTimeUs < 1_000_000) {
+            back++
+            places = maxOf(places, given.count { it != UNSET && it > presentationTimeUs && it - presentationTimeUs < 1_000_000 })
+        }
+        given[next] = presentationTimeUs
+        next = (next + 1) % MAX_PLACES
         if (back < limit) return false
         reported = true
         return true
     }
 
-    private companion object { const val UNSET = Long.MIN_VALUE }
+    companion object {
+        private const val UNSET = Long.MIN_VALUE
+        /** No more than a decoder can spare of its buffers. That many too late is too many to put in order. */
+        const val MAX_PLACES = 6
+    }
 }
 
 object StreamType {
@@ -290,8 +341,8 @@ class Reconnector(
     }
 
     /** True when the stream was found stuck (it reconnects, or gives up when the retries are spent). */
-    fun onSample(nowMs: Long, isPlaying: Boolean, isBuffering: Boolean, positionMs: Long): Boolean {
-        if (waiting || !watchdog.onSample(nowMs, isPlaying, isBuffering, positionMs)) return false
+    fun onSample(nowMs: Long, isPlaying: Boolean, isBuffering: Boolean, positionMs: Long, arriving: Boolean = false): Boolean {
+        if (waiting || !watchdog.onSample(nowMs, isPlaying, isBuffering, positionMs, arriving)) return false
         onIssue(PlaybackIssue.NO_CONNECTION, STALL_DETAIL)
         return true
     }

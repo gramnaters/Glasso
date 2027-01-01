@@ -73,7 +73,7 @@ class AppGraph(context: Context) {
     /** AI subtitles: text subtitles translated by the viewer's AI service (Settings → AI assistant, off by default). */
     val subtitleTranslator: app.tiviate.data.ai.SubtitleTranslator by lazy { app.tiviate.data.ai.SubtitleTranslator(this) }
 
-    init { hookLiveCaptions() }
+    init { hookLiveCaptions(); hookStalkerLinks() }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun hookLiveCaptions() { app.tiviate.data.ai.LiveCaptions.graph = this }
@@ -94,10 +94,14 @@ class AppGraph(context: Context) {
     /** GitHub #142: the earlier days of a portal channel's archive, read when its programme list opens. */
     val stalkerPastDays: app.tiviate.data.stalker.StalkerPastDays by lazy { app.tiviate.data.stalker.StalkerPastDays(db) { stalker } }
 
-    val player: PlayerController by lazy {
+    val player: PlayerController by lazy { PlayerController(appContext, http, settings, channels, appScope) }
+
+    /** At the app's start, not the player's: a recording that starts by itself has no player (report 594). */
+    private fun hookStalkerLinks() {
         app.tiviate.data.stalker.StalkerLinks.resolve = { link ->
             app.tiviate.data.stalker.StalkerLinks.link(link)?.let { l ->
                 val p = kotlinx.coroutines.runBlocking { db.playlists().get(l.playlistId) }
+                if (p?.url != null && p.xtreamUser != null && app.tiviate.data.stalker.StalkerLinks.refused.remove(l.playlistId)) stalker.renew(p.url, p.xtreamUser, p.xtreamPass)
                 if (p?.url == null || p.xtreamUser == null) null
                 else when (l.kind) {
                     // GitHub #108 (films and episodes) and #111 (the archive).
@@ -121,17 +125,17 @@ class AppGraph(context: Context) {
                 if (p?.url == null || p.xtreamUser == null) null else app.tiviate.data.stalker.StalkerLinks.boxHeaders(p.url, p.xtreamUser)
             }.orEmpty()
         }
-        PlayerController(appContext, http, settings, channels, appScope)
     }
 
     val playlists: PlaylistRepository by lazy {
         PlaylistRepository(
             db = db,
             http = http,
-            playlistSyncer = PlaylistSyncer(db, http, openLocal = ::openLocal, skipHiddenGroups = { settings.settings.first().skipHiddenGroups }, oneNumberForRepeats = { settings.settings.first().oneNumberForRepeats }, plainNames = { settings.settings.first().plainChannelNames }, looseGuideMatch = { settings.settings.first().looseGuideMatch }, guideIdOnly = { settings.settings.first().guideIdOnly }, stalker = stalker),
+            playlistSyncer = PlaylistSyncer(db, http, openLocal = ::openLocal, skipHiddenGroups = { settings.settings.first().skipHiddenGroups }, oneNumberForRepeats = { settings.settings.first().oneNumberForRepeats }, plainNames = { settings.settings.first().plainChannelNames }, looseGuideMatch = { settings.settings.first().looseGuideMatch }, guideIdOnly = { settings.settings.first().guideIdOnly }, stalker = stalker, lockedGroups = { settings.settings.first().lockedGroups }),
             epgSyncer = EpgSyncer(db, http, newPullParser = { Xml.newPullParser() }, pastDays = { settings.settings.first().epgPastDays }, descriptions = { settings.settings.first().guideDescriptions }, looseMatch = { settings.settings.first().looseGuideMatch }, idOnlyMatch = { settings.settings.first().guideIdOnly }, channelOffsets = { app.tiviate.data.GuideOffsets.decode(settings.settings.first().guideOffsets) }, stalker = stalker),
             librarySyncer = app.tiviate.data.sync.LibrarySyncer(db, http, stalker = stalker),
             scope = appScope,
+            stalker = stalker,
             appUpdatedAt = { appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime },
             plainNames = { settings.settings.first().plainChannelNames },
         )

@@ -26,6 +26,8 @@ class PlaybackIssueTest {
         val unsupported = PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
         assertEquals(PlaybackIssue.UNKNOWN, PlaybackIssue.classify(null, unsupported, played = true))
         assertEquals(PlaybackIssue.UNKNOWN, PlaybackIssue.classify(null, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, played = true))
+        // Reports 589, 625: damaged Dolby sound mid-stream, "Sample MIME type is null".
+        assertEquals(PlaybackIssue.UNKNOWN, PlaybackIssue.classify(null, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, played = true))
         assertTrue(PlaybackIssue.UNKNOWN.retry.nextDelay(0) != null)
         // Never started: still a format this device can't read. A decoder that can't take it is the device's either way.
         assertEquals(PlaybackIssue.UNSUPPORTED_FORMAT, PlaybackIssue.classify(null, unsupported, played = false))
@@ -82,6 +84,15 @@ class FrozenPictureWatchTest {
         assertTrue(w.onSample(6_000, playing = true, framesShown = 10, positionMs = 6_000))
     }
 
+    /** Report 499: the pictures were behind the sound and left out; the decoder worked. */
+    @Test
+    fun picturesLeftOutAreNotAFrozenDecoder() {
+        val w = FrozenPictureWatch(limitMs = 6_000)
+        for (s in 0..20L) assertFalse(w.onSample(s * 1_000, playing = true, framesShown = 6, positionMs = s * 1_000, leftOut = s * 25))
+        assertFalse(w.onSample(25_000, playing = true, framesShown = 6, positionMs = 25_000, leftOut = 500))
+        assertTrue("then nothing at all", w.onSample(26_000, playing = true, framesShown = 6, positionMs = 26_000, leftOut = 500))
+    }
+
     @Test
     fun newFramesPauseOrAStoppedClockAreNot() {
         val w = FrozenPictureWatch(limitMs = 6_000)
@@ -127,12 +138,58 @@ class OutOfOrderWatchTest {
     }
 
     @Test
+    fun howManyPlacesTooLateIsMeasured() {
+        // Report 506: every fourth picture comes two places too late.
+        val w = OutOfOrderWatch()
+        var fired = 0
+        for (g in 0 until 100) for (o in longArrayOf(40, 80, 0, 120)) if (w.onFrame((g * 160 + o) * 1_000L)) fired++
+        assertEquals(1, fired)
+        assertEquals(2, w.places)
+        w.reset()
+        assertEquals(0, w.places)
+    }
+
+    /** Reports 681, 682, 698: pictures handed back in blocks the wrong way round are too far off to be put in order. */
+    @Test
+    fun picturesTooFarOutOfOrderReachTheMost() {
+        val w = OutOfOrderWatch()
+        var fired = false
+        for (g in 0 until 100) for (o in 9 downTo 0) if (w.onFrame((g * 10 + o) * 20_000L)) fired = true
+        assertTrue(fired)
+        assertEquals(OutOfOrderWatch.MAX_PLACES, w.places)
+    }
+
+    @Test
     fun aNewChannelStartsAfresh() {
         val w = OutOfOrderWatch(limit = 3)
         for (us in longArrayOf(0, 80_000, 40_000, 120_000, 100_000, 200_000)) w.onFrame(us)
         w.reset()
         assertFalse(w.onFrame(300_000))
         assertFalse(w.onFrame(260_000))
+    }
+}
+
+class SentPicturesTest {
+    private fun sent(vararg ms: Long) { SentPictures.reset(); ms.forEach { SentPictures.onPicture(it * 1_000) } }
+
+    @Test
+    fun timesThatOnlyRiseAreTheStreamsFault() {
+        sent(0, 40, 80, 120, 160)
+        assertTrue(SentPictures.timesAreWrong)
+    }
+
+    @Test
+    fun theFieldsOfGitHub170AreTheDecodersFault() {
+        sent(0, 20, 80, 100, 40, 60)
+        assertFalse(SentPictures.timesAreWrong)
+    }
+
+    @Test
+    fun aJumpInTheStreamIsNoReorderingAndNothingSentSaysNothing() {
+        sent(20_000, 20_040, 10_000, 10_040)
+        assertTrue(SentPictures.timesAreWrong)
+        sent()
+        assertFalse(SentPictures.timesAreWrong)
     }
 }
 
@@ -153,6 +210,16 @@ class StallWatchdogTest {
         assertFalse(w.onSample(0, isPlaying = false, isBuffering = true, positionMs = 0))
         assertFalse(w.onSample(4_999, isPlaying = false, isBuffering = true, positionMs = 0))
         assertTrue(w.onSample(5_000, isPlaying = false, isBuffering = true, positionMs = 0))
+    }
+
+    /** GitHub #230: a restart after 5 s threw away what was still loading. */
+    @Test
+    fun aStreamStillArrivingGetsTheUsualTime() {
+        val w = StallWatchdog().apply { bufferingLimitMs = 5_000 }
+        for (t in 0..19_000L step 1_000) assertFalse(w.onSample(t, isPlaying = false, isBuffering = true, positionMs = 0, arriving = true))
+        assertTrue(w.onSample(20_000, isPlaying = false, isBuffering = true, positionMs = 0, arriving = true))
+        assertFalse(w.onSample(21_000, isPlaying = false, isBuffering = true, positionMs = 0, arriving = true))
+        assertTrue("nothing arrives any more", w.onSample(27_000, isPlaying = false, isBuffering = true, positionMs = 0))
     }
 
     @Test
@@ -345,7 +412,31 @@ class FormatFallbackTest {
     }
 }
 
+/** Which decoder a stall with the stream downloaded is in, with the counts of the reports. */
+class StuckDecoderTest {
+    @Test
+    fun onlyADecoderThatGaveNothingIsStuck() {
+        assertNull("526: both gave out what they took in", stuckDecoder(1499, 1498, 1405, 1403, deviceSound = false))
+        assertNull("557: Dolby sound that had played for 12 s", stuckDecoder(1756, 991, 383, 378, deviceSound = true))
+        assertNull("553: the pictures came too late", stuckDecoder(2396, 9, 349, 317, deviceSound = false))
+        assertNull("nothing reached the picture's decoder", stuckDecoder(0, 0, 40, 28, deviceSound = false))
+        assertEquals("500: the picture waits for the sound", StuckDecoder.SOUND, stuckDecoder(29, 1, 10, 0, deviceSound = false))
+        assertEquals("500, MP2: own sound decoder, and it played", StuckDecoder.SOUND, stuckDecoder(67, 0, 53, 20, deviceSound = true))
+        assertEquals("544", StuckDecoder.PICTURE, stuckDecoder(220, 0, 35, 23, deviceSound = false))
+    }
+}
+
 /** A picture that jerks (Reddit, ex58). */
+class PicturesBeforeStartTest {
+    @Test
+    fun aDecoderThatOnlyGivesPicturesFromBeforeTheStartIsNotToBlame() {
+        assertTrue("report 675", picturesBeforeStart(taken = 249, shown = 1, leftOut = 248))
+        assertFalse("a decoder that froze after a second", picturesBeforeStart(taken = 249, shown = 25, leftOut = 200))
+        assertFalse("one that gives nothing", picturesBeforeStart(taken = 249, shown = 0, leftOut = 0))
+        assertFalse("too few to tell", picturesBeforeStart(taken = 8, shown = 0, leftOut = 8))
+    }
+}
+
 class JerkWatchTest {
     /** Pictures a second shown and left out, sampled each second; the second at which the watch says so, or null. */
     private fun jerksAfter(shown: Int, late: Int, seconds: Int = 60, playing: (Int) -> Boolean = { true }): Int? {

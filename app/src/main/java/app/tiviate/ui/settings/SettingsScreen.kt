@@ -2124,7 +2124,10 @@ private fun PlaylistCard(index: Int, p: PlaylistEntity, active: Boolean, movable
     }
     // What to load (an imd-tv idea, 0.7.4): only accounts with films and series offer it.
     var loadChoices by remember { mutableStateOf(false) }
-    val hasLibrary = remember(p) { p.type == app.tiviate.data.db.PlaylistType.STALKER || runCatching { app.tiviate.data.LibraryRepository.libraryCreds(p) }.getOrNull() != null }
+    val titles by remember(p.id) { graph.library.count(p.id) }.collectAsStateWithLifecycle(0)
+    // An M3U list with films in it, or with one of the choices turned off (its films are then gone from the count).
+    val hasLibrary = titles > 0 || !p.loadLive || !p.loadMovies || !p.loadSeries ||
+        remember(p) { p.type == app.tiviate.data.db.PlaylistType.STALKER || runCatching { app.tiviate.data.LibraryRepository.libraryCreds(p) }.getOrNull() != null }
     fun setLoad(live: Boolean = p.loadLive, movies: Boolean = p.loadMovies, series: Boolean = p.loadSeries) = graph.appScope.launch {
         graph.playlists.setLoad(p.id, live, movies, series)
         graph.playlists.sync(p.id).collect { }
@@ -2159,7 +2162,7 @@ private fun PlaylistCard(index: Int, p: PlaylistEntity, active: Boolean, movable
     var suffixes by remember(p.id, p.nameSuffixes) { mutableStateOf(p.nameSuffixes.orEmpty()) }
     LaunchedEffect(p.id, p.lastSyncAt) {
         channels = graph.playlists.channelCount(p.id)
-        if (p.type == PlaylistType.XTREAM || p.type == PlaylistType.M3U_URL) account = graph.playlists.xtreamAccount(p.id)
+        if (p.type != PlaylistType.M3U_FILE) account = graph.playlists.xtreamAccount(p.id)
     }
     val typeIcon = when (p.type) {
         PlaylistType.M3U_URL -> Icons.Rounded.Link
@@ -2896,7 +2899,7 @@ private fun PlayerSection() {
         )
         DropdownValueRow(
             t("Zoom"), "${settings.zoomPercent}%", "setting_zoom",
-            options = listOf(100, 110, 120, 130, 140, 150),
+            options = app.tiviate.ui.player.ZOOM_STEPS,
             selected = settings.zoomPercent,
             optionLabel = { "$it%" },
             onSelect = { value -> update { it.copy(zoomPercent = value) } },

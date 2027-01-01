@@ -371,6 +371,14 @@ fun PlayerScreen() {
             RemoteButtons.SPORTS -> if (!kidsProfile) { vm.close(); nav.push(Screen.Sports) }
             RemoteButtons.CHANNEL_UP -> vm.zap(forward = true)
             RemoteButtons.HIDE_CHANNEL -> if (!kidsProfile) vm.hideCurrent()
+            // Refused while "Do not disturb" is on (SecurityException): the volume just stays.
+            RemoteButtons.VOLUME_UP, RemoteButtons.VOLUME_DOWN -> runCatching {
+                context.getSystemService(android.media.AudioManager::class.java)?.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    if (action == RemoteButtons.VOLUME_UP) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+                    android.media.AudioManager.FLAG_SHOW_UI,
+                )
+            }
             RemoteButtons.CHANNEL_DOWN -> vm.zap(forward = false)
             RemoteButtons.NEXT_PLAYLIST, RemoteButtons.PREVIOUS_PLAYLIST -> {
                 val enabled = vm.playlists.value.filter { it.enabled }
@@ -550,7 +558,8 @@ fun PlayerScreen() {
                 return true
             }
             if (single != null) {
-                if (down && native.repeatCount == 0) runAction(single)
+                val volume = single == RemoteButtons.VOLUME_UP || single == RemoteButtons.VOLUME_DOWN
+                if (down && (native.repeatCount == 0 || volume)) runAction(single)
                 return true
             }
         }
@@ -632,8 +641,12 @@ fun PlayerScreen() {
         if (showStats) StatsOverlay(engine)
         sideLevel?.let { (zone, level) -> SideLevelIndicator(zone, level, Modifier.align(if (zone < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 48.dp)) }
 
-        // Switching: the previous channel's picture is still on screen (TextureView), so the spinner waits.
-        val holdingLastFrame = settings.videoTextureView && !settings.blackOnSwitch &&
+        // Switching: the previous channel's picture is still on screen (TextureView, or the still of it), so the spinner waits.
+        val held by engine.heldPicture.collectAsStateWithLifecycle()
+        // Once the wait is over the spinner shows by itself, also when nothing else on the screen changes.
+        var waited by remember(held) { mutableStateOf(false) }
+        LaunchedEffect(held) { if (held != null) { delay(1_500); waited = true } }
+        val holdingLastFrame = (settings.videoTextureView || (held != null && !waited)) && !settings.blackOnSwitch &&
             playback.retrying == 0 && playback.notice == null && ChannelSwitch.holdingRecent()
         if (playback.isBuffering && !playback.isPaused && playback.error == null && !holdingLastFrame) BufferingIndicator(playback.retrying, playback.notice)
         if (playback.isPaused) PausedBadge()
@@ -711,7 +724,7 @@ fun PlayerScreen() {
                         when {
                             ch.stableKey == current?.stableKey -> vm.close()
                             settings.alwaysExternalPlayer -> { if (!ExternalPlayer.open(context, ch.streamUrl, ch.name, useRemembered = true)) vm.showToast(t("No other video player is installed")) }
-                            else -> { vm.tune(ch); if (!settings.stayOnList) vm.close() }
+                            else -> { vm.tune(ch); if (!settings.stayOnList) { vm.close(); vm.showBanner() } }
                         }
                     },
                     autoplayDelaySec = settings.autoplayDelaySec,
@@ -838,10 +851,13 @@ fun PlayerScreen() {
                 app.tiviate.data.ClockCorner.BOTTOM_LEFT -> Alignment.BottomStart
                 else -> Alignment.BottomEnd
             }
-            Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = align) {
+            // Discussion #229 (Fareeworld): nearer the corner, and no box: white with a dark edge, as the subtitles.
+            Box(Modifier.fillMaxSize().padding(Tokens.SafeMargin), contentAlignment = align) {
                 app.tiviate.ui.components.Clock(
-                    androidx.compose.ui.text.TextStyle(color = Tokens.Text, fontSize = Tokens.HeadingSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-                    Modifier.background(Tokens.Scrim, Tokens.SmallShape).padding(horizontal = 12.dp, vertical = 6.dp),
+                    androidx.compose.ui.text.TextStyle(
+                        color = Color.White, fontSize = Tokens.HeadingSize, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 6f),
+                    ),
                 )
             }
         }
@@ -887,7 +903,7 @@ internal fun SideLevelIndicator(zone: Int, level: Float, modifier: Modifier) {
 
 /** Optional: switch the TV's refresh rate to match the video (e.g. 50 Hz for 25 fps) to remove judder. */
 @Composable
-private fun MatchRefreshRate(enabled: Boolean, frameRate: Float?) {
+internal fun MatchRefreshRate(enabled: Boolean, frameRate: Float?) {
     val activity = LocalContext.current as? Activity ?: return
     LaunchedEffect(enabled, frameRate) {
         if (!enabled || frameRate == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@LaunchedEffect
@@ -918,7 +934,8 @@ private fun MatchRefreshRate(enabled: Boolean, frameRate: Float?) {
     }
 }
 
-private val ZOOM_STEPS = listOf(100, 110, 120, 130, 140, 150)
+/** Steps of 5 (report 668: 130 % too little, 140 % too much). */
+internal val ZOOM_STEPS = (100..150 step 5).toList()
 private val SLEEP_STEPS = listOf(15, 30, 60, 90, 120)
 private val AUDIO_SYNC_STEPS = listOf(-500, -400, -300, -200, -150, -100, -50, 0, 50, 100, 150, 200, 300, 400, 500)
 
