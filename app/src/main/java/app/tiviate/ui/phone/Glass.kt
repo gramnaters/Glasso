@@ -87,12 +87,14 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val raised = Tokens.Raised
     val background = Tokens.Background
     val outline = Tokens.Outline
+    // Density matches nuvioSheetGlass/nuvioCardGlass so the home panel reads as the same material
+    // as settings cards and sheets (the old 0.42/0.64 fill looked like fake see-through glass).
     val fill = remember(glassStyle, surface, raised, background, transparencyFactor) {
         Brush.verticalGradient(
             listOf(
                 androidx.compose.ui.graphics.lerp(raised, Color.White, 0.04f)
-                    .copy(alpha = (0.42f * alphaScale * transparencyFactor).coerceIn(0.20f, 0.92f)),
-                background.copy(alpha = (0.64f * alphaScale * transparencyFactor).coerceIn(0.32f, 0.96f)),
+                    .copy(alpha = (0.80f * alphaScale * transparencyFactor).coerceIn(0.22f, 0.97f)),
+                background.copy(alpha = (0.92f * alphaScale * transparencyFactor).coerceIn(0.30f, 0.99f)),
             ),
         )
     }
