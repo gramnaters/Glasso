@@ -169,8 +169,8 @@ fun PhoneHome() {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(t(playback.issue!!.title), style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, fontWeight = FontWeight.SemiBold))
-                        playback.issue?.detail?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
+                        playback.issue?.body?.takeIf { it.isNotBlank() }?.let {
+                            Text(t(it), maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize))
                         }
                         app.tiviate.ui.components.ActionButton(t("Try again"), { graph.player.retry() })
                     }

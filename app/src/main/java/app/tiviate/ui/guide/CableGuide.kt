@@ -159,7 +159,7 @@ internal fun CableProgrammeBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (recorded && !empty) Icon(Icons.Rounded.FiberManualRecord, contentDescription = t("Recording scheduled"), tint = Tokens.Danger, modifier = Modifier.size(12.dp).testTag("programme_recording"))
+            if (recorded && !empty) Icon(Icons.Rounded.FiberManualRecord, contentDescription = t("Recording scheduled"), tint = app.tiviate.ui.theme.Tokens.Danger, modifier = Modifier.size(12.dp).testTag("programme_recording"))
             if (replay || reminded) {
                 Icon(
                     if (replay) Icons.Rounded.History else Icons.Rounded.Notifications,

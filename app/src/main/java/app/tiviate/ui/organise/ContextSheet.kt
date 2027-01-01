@@ -268,7 +268,7 @@ fun ChannelSheet(
         formatTime(start) + " – " + formatTime(stop) + if (now in start until stop) " · " + app.tiviate.ui.guide.timeLeft(minutesLeft(stop, now)) else ""
     } }
     // A kids profile: nothing that changes the list for everyone (Settings asks for the PIN).
-    val kids by graph.profiles.kidsOn.collectAsState(initial = false)
+    val kids by graph.profiles.kidsOn.collectAsStateWithLifecycle(initialValue = false)
     val rows = buildList<SheetItem> {
         // Phones have Search and Settings in the bottom bar: the sheet starts with the channel.
         if (!bottomSheet) {

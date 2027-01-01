@@ -867,7 +867,7 @@ private fun CategoriesRail(
         verticalArrangement = Arrangement.spacedBy(3.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 8.dp),
     ) {
-        itemsIndexed(shown, key = { _, e -> when (e) { is GroupEntry.Pick -> "p:${e.category}"; is GroupEntry.SwitchPlaylist -> "s:${e.playlist.id}"; is GroupEntry.Header -> "h:${e.playlist?.id ?: -1}" } }, contentType = { _, e -> e.javaClass.simpleName }) { i, entry ->
+        itemsIndexed(shown, key = { _, e -> when (e) { RailEntry.Search -> "search"; RailEntry.Sports -> "sports"; RailEntry.Settings -> "settings"; is RailEntry.Pick -> "p:${e.category}"; is RailEntry.SwitchPlaylist -> "s:${e.playlist.id}"; is RailEntry.Header -> "h:${e.playlist?.id ?: -1}" } }, contentType = { _, e -> e.javaClass.simpleName }) { i, entry ->
             if (entry is RailEntry.Header && entry.playlist == null) {
                 Text(
                     t("All playlists"), modifier = Modifier.padding(start = 12.dp, top = 4.dp).testTag("rail_header_all"),

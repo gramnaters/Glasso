@@ -91,7 +91,8 @@ fun VideoHost(engine: PlaybackEngine) {
     val playback by engine.state.collectAsStateWithLifecycle()
     // The video's surface type is one setting for every screen: the surface is shared, so guide preview
     // and fullscreen must agree on it or moving between them would rebuild it.
-    val videoTextureView by remember { LocalGraph.current.settings.settings.map { it.videoTextureView }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
+    val graph = LocalGraph.current
+    val videoTextureView by remember(graph) { graph.settings.settings.map { it.videoTextureView }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
     val density = LocalDensity.current
     // Guide preview ⇄ fullscreen: the picture glides between the two places (the surface itself never changes).
     val box = remember { Animatable(spec.bounds, Rect.VectorConverter) }
