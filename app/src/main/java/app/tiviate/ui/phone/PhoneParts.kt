@@ -221,12 +221,10 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         )
     }
     val animEnabled = ThemeState.animations
-    val hPad by animateDpAsState(if (isCompact) 56.dp else 18.dp, if (animEnabled) barSpring else snap(), label = "navHPad")
-    val barHeight by animateDpAsState(if (isCompact) 52.dp else 66.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
-    val barOffsetY by animateDpAsState(if (isCompact) 6.dp else 0.dp, if (animEnabled) barSpring else snap(), label = "navOffsetY")
-
-    // Morphe nav button spacing.
-    val navButtonSpacingDp = ThemeState.navButtonSpacingDp.coerceIn(8, 96)
+    // Nuvio mock (.nuvio-pill-bar): 54dp capsule, 16dp side margins, 14dp above the gesture bar.
+    val hPad by animateDpAsState(if (isCompact) 40.dp else 16.dp, if (animEnabled) barSpring else snap(), label = "navHPad")
+    val barHeight by animateDpAsState(if (isCompact) 44.dp else 54.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
+    val barOffsetY by animateDpAsState(if (isCompact) 4.dp else 0.dp, if (animEnabled) barSpring else snap(), label = "navOffsetY")
 
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
@@ -244,7 +242,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
         }
     } else {
         Box(
-            Modifier.fillMaxWidth().offset(y = barOffsetY).padding(horizontal = hPad, vertical = 10.dp).testTag("phone_bottom_bar"),
+            Modifier.fillMaxWidth().offset(y = barOffsetY).padding(start = hPad, end = hPad, top = 8.dp, bottom = 14.dp).testTag("phone_bottom_bar"),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.layout.BoxWithConstraints(
@@ -253,37 +251,41 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                     .height(barHeight)
                     .glassCapsule(glow),
             ) {
-                val itemWidth = maxWidth / items.size.coerceAtLeast(1)
-                val bubbleWidth = itemWidth
-                val bubbleHeight = barHeight
+                // Morphe GlassCapsuleDrawable geometry (same as official Nuvio FloatingNavigationBar:
+                // insetPx = 4.dp, bubble height = trackHeight - 8.dp): the active bubble sits 4dp
+                // inside the capsule on every side, capped at 96dp wide. The Button-spacing setting
+                // is the gap between slots, compressed so every slot keeps a >=48dp touch target.
+                val tabCount = items.size.coerceAtLeast(1)
+                val rawGap = ThemeState.navButtonSpacingDp.coerceIn(8, 96).dp
+                val minSlot = 48.dp
+                val gap = if (tabCount > 1) {
+                    minOf(rawGap, ((maxWidth - minSlot * tabCount) / (tabCount - 1)).coerceAtLeast(0.dp))
+                } else 0.dp
+                val itemWidth = (maxWidth - gap * (tabCount - 1)) / tabCount
+                val bubbleInset = app.tiviate.ui.theme.NuvioDesign.NavBubbleInset
+                val bubbleWidth = (itemWidth - bubbleInset * 2).coerceAtMost(app.tiviate.ui.theme.NuvioDesign.BubbleMaxWidth)
+                val bubbleHeight = barHeight - bubbleInset * 2
                 val activeIndex = items.indexOfFirst { it.selected }
                 if (activeIndex >= 0) {
                     val bubbleX by animateDpAsState(
-                        targetValue = itemWidth * activeIndex,
+                        targetValue = itemWidth * activeIndex + (itemWidth - bubbleWidth) / 2,
                         animationSpec = if (animEnabled) bubbleSpring else snap(),
                         label = "navActiveBubbleX",
                     )
-                    val morpheBubble = ThemeState.glassEngine == app.tiviate.data.GlassEngine.MORPHE
+                    // Nuvio mock (.nuvio-pill-tab.active): white 0.18 full-pill bubble, no rim.
                     Box(
                         Modifier
                             .align(Alignment.CenterStart)
                             .offset(x = bubbleX)
                             .size(width = bubbleWidth, height = bubbleHeight)
-                            .background(app.tiviate.ui.glass.MorpheGlass.NavBubble, CircleShape)
-                            .then(
-                                if (morpheBubble) {
-                                    Modifier.border(
-                                        1.dp,
-                                        Color.White.copy(alpha = 0.22f),
-                                        CircleShape,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .background(Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.NavActiveBubbleAlpha), CircleShape),
                     )
                 }
-                Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     items.forEach { entry ->
                         BarItem(entry.icon, entry.label, entry.selected, entry.tag, showLabel = false, isClassic = false, onClick = entry.onClick)
                     }
@@ -377,20 +379,21 @@ fun GroupChips(
     Row(
         Modifier.fillMaxWidth().background(Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // Pinned before the groups: scrolling them to the open group never hides it.
         if (onPlaylists != null) {
             val name = playlistName ?: t("Playlists")
-            UnderlineTab(
-                name,
-                false,
-                Modifier.padding(start = 10.dp).widthIn(max = 150.dp).testTag("phone_playlist_chip"),
-                trailing = " ▾",
+            NuvioPillChip(
+                label = name,
+                selected = false,
+                modifier = Modifier.padding(start = 10.dp).widthIn(max = 150.dp).testTag("phone_playlist_chip"),
+                trailingIcon = Icons.Rounded.ExpandMore,
                 onClick = onPlaylists,
             )
         }
         // Report #151, owner 11 Dec: with 200+ groups swiping is a chore; Groups lists them all, with a search.
+        // Nuvio mock: a visible 32dp chip circle inside the 48dp touch target.
         FocusSurface(
             onClick = { listOpen = true },
             modifier = Modifier
@@ -402,15 +405,19 @@ fun GroupChips(
             shape = CircleShape,
             scale = 1f,
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Tokens.Text.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+            Box(
+                Modifier.size(32.dp).background(Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.OVERLAY_CHIP), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.BORDER_CHIP), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = t("Groups"), tint = Tokens.Text.copy(alpha = 0.85f), modifier = Modifier.size(15.dp))
             }
         }
         LazyRow(
             state = state,
             modifier = Modifier.weight(1f).testTag("phone_group_chips"),
-            contentPadding = PaddingValues(start = 4.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 2.dp, end = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(
@@ -424,7 +431,67 @@ fun GroupChips(
                     is GroupEntry.SwitchPlaylist -> tf("Playlist: %s", e.playlist.name)
                     is GroupEntry.Header -> e.playlist?.name ?: t("All playlists") // sections are only in the sheet
                 }
-                UnderlineTab(label, isSelected) { when (e) { is GroupEntry.Pick -> onPick(e.category); is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist); is GroupEntry.Header -> Unit } }
+                // Nuvio mock (.nuvio-chip / .nuvio-chip.active): smoked pill, selected one solid white.
+                NuvioPillChip(label, isSelected) { when (e) { is GroupEntry.Pick -> onPick(e.category); is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist); is GroupEntry.Header -> Unit } }
+            }
+        }
+    }
+}
+
+/**
+ * The Nuvio mock's `.nuvio-chip`: a 12sp pill (999dp corner) with a white-0.06 fill and 0.10 hairline;
+ * the selected one flips to solid white with near-black semibold text (`.nuvio-chip.active`).
+ * The hit target stays >=48dp tall via [sizeIn] even though the visual pill is 30dp.
+ */
+@Composable
+private fun NuvioPillChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    trailingIcon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    val d = app.tiviate.ui.theme.NuvioDesign
+    FocusSurface(
+        onClick = onClick,
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+            role = Role.Tab
+            semanticsSelected = selected
+        },
+        container = Color.Transparent,
+        focusedContainer = Color.White.copy(alpha = 0.10f),
+        shape = RoundedCornerShape(50),
+        scale = 1f,
+    ) {
+        Row(
+            Modifier
+                .align(Alignment.Center)
+                .height(30.dp)
+                .background(
+                    if (selected) Color.White else Color.White.copy(alpha = d.OVERLAY_CHIP),
+                    RoundedCornerShape(50),
+                )
+                .border(
+                    1.dp,
+                    if (selected) Color.White else Color.White.copy(alpha = d.BORDER_CHIP),
+                    RoundedCornerShape(50),
+                )
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    color = if (selected) d.TextOnWhite else Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+            )
+            if (trailingIcon != null) {
+                Icon(trailingIcon, contentDescription = null, tint = if (selected) d.TextOnWhite else Color.White.copy(alpha = 0.6f), modifier = Modifier.size(13.dp))
             }
         }
     }
@@ -707,9 +774,12 @@ private fun GroupsSheet(
                     }
                 }
             }
+            // Nuvio mock: clean 40dp pill search (smoked fill, hairline, search glyph, no paste box).
             app.tiviate.ui.components.TvTextField(
                 t("Search"), query, { query = it }, tag = "phone_groups_search",
+                hint = t("Search groups…"),
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Text, imeAction = androidx.compose.ui.text.input.ImeAction.Search, clearable = true,
+                pill = true, leadingIcon = Icons.Rounded.Search,
             )
             if (shown.isEmpty()) Text(tf("Nothing found for “%s”", query.trim()), style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.BodySize))
             androidx.compose.foundation.lazy.LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -726,30 +796,36 @@ private fun GroupsSheet(
                     val isSelected = e is GroupEntry.Pick && e.category == selected
                     val count = (e as? GroupEntry.Pick)?.count?.takeIf { counts }
                     val section = tree && query.isBlank() && e !is GroupEntry.Pick
-                    FocusSurface(
-                        onClick = {
-                            when (e) {
-                                is GroupEntry.Pick -> onPick(e.category)
-                                is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist)
-                                is GroupEntry.Header -> open = !open
-                            }
-                        },
-                        // A section's groups sit a little in from its title.
-                        modifier = Modifier
-                            .padding(start = if (tree && query.isBlank() && e is GroupEntry.Pick) 16.dp else 0.dp)
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .semantics { if (isSelected) semanticsSelected = true }
-                            .testTag(if (e is GroupEntry.Header) "phone_groups_header_${e.playlist?.id}" else "choice_${label(e)}"),
-                        container = Color.Transparent,
-                        focusedContainer = Color.White.copy(alpha = 0.14f),
-                        scale = 1f,
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(label(e), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(color = if (isSelected) Tokens.Cyan else Tokens.Text, fontSize = Tokens.BodySize, fontWeight = if (isSelected || section) FontWeight.SemiBold else FontWeight.Normal))
-                            count?.let { Text("$it", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
-                            if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Cyan, modifier = Modifier.size(18.dp))
+        FocusSurface(
+            onClick = {
+                when (e) {
+                    is GroupEntry.Pick -> onPick(e.category)
+                    is GroupEntry.SwitchPlaylist -> onSwitch(e.playlist)
+                    is GroupEntry.Header -> open = !open
+                }
+            },
+            // Nuvio mock: rows are rounded-2xl; the selected one lifts to white 0.12 with a 0.16 hairline.
+            modifier = Modifier
+                .padding(start = if (tree && query.isBlank() && e is GroupEntry.Pick) 16.dp else 0.dp)
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .then(
+                    if (isSelected) {
+                        Modifier.border(1.dp, Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.BORDER_ROW_SELECTED), RoundedCornerShape(16.dp))
+                    } else Modifier,
+                )
+                .semantics { if (isSelected) semanticsSelected = true }
+                .testTag(if (e is GroupEntry.Header) "phone_groups_header_${e.playlist?.id}" else "choice_${label(e)}"),
+            container = if (isSelected) Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.OVERLAY_ROW) else Color.Transparent,
+            focusedContainer = Color.White.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(16.dp),
+            scale = 1f,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label(e), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = if (isSelected) Tokens.Text else Tokens.Text.copy(alpha = 0.85f), fontSize = Tokens.BodySize, fontWeight = if (isSelected || section) FontWeight.SemiBold else FontWeight.Normal))
+                count?.let { Text("$it", style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
+                if (isSelected) Icon(Icons.Rounded.Check, contentDescription = null, tint = Tokens.Text, modifier = Modifier.size(16.dp))
                             // ^ open, v closed (the others open by switching to them).
                             if (section) Icon(
                                 if (e is GroupEntry.Header && open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,

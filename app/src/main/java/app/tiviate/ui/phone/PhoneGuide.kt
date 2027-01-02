@@ -52,6 +52,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.graphics.Color
+import androidx.tv.material3.Icon
 import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -128,6 +135,40 @@ private fun PhoneGuideBody(modifier: Modifier, embedded: Boolean) {
     }
 
     Column((if (embedded) modifier else modifier.background(Tokens.Background)).testTag("phone_guide")) {
+        if (embedded) {
+            // Nuvio mock (screen 4): back chip + "TV Guide" title above the groups and rows.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                app.tiviate.ui.components.FocusSurface(
+                    onClick = { PhoneHomeView.current = PhoneView.CHANNELS },
+                    modifier = Modifier.size(48.dp).testTag("phone_guide_back"),
+                    container = Color.Transparent,
+                    focusedContainer = Color.White.copy(alpha = 0.14f),
+                    shape = CircleShape,
+                    scale = 1f,
+                ) {
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .background(Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.OVERLAY_CHIP), CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.BORDER_CHIP), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = t("Back"),
+                            tint = Tokens.Text, modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Text(
+                    t("TV guide"),
+                    style = TextStyle(color = Tokens.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
         var pickingPlaylist by remember { mutableStateOf(false) }
         if (pickingPlaylist) {
             if (embedded) {

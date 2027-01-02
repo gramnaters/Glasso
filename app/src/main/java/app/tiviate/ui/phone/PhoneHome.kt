@@ -58,6 +58,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -158,6 +159,35 @@ fun PhoneHome() {
         ) {
             val key = current?.let { "${it.playlistId}:${it.stableKey}" }
             VideoSlot(settings.displayModeFor(key), settings.zoomPercent, Modifier.fillMaxSize())
+            val overlayChannel = current
+            if (playback.channelKey != null && overlayChannel != null) {
+                // Nuvio mock (screen 1): permanent bottom overlay — red live dot + channel name,
+                // resolution pill at the end. Sits under the tap-to-show transport controls.
+                Row(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(8.dp).background(Color(0xFFEF4444), CircleShape))
+                    Text(
+                        overlayChannel.name,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                    if (playback.videoHeight > 0) {
+                        Text(
+                            app.tiviate.ui.player.resolutionLabel(playback.videoHeight, playback.videoWidth),
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        )
+                    }
+                }
+            }
             when {
                 playback.channelKey == null -> FocusSurface(
                     onClick = { vm.ensurePlaying(autoplay = true) }, container = Color.Transparent, shape = Tokens.PillShape, scale = 1f,
@@ -402,7 +432,7 @@ fun PhoneHome() {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("phone_channel_list"),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = barBottomPad),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = barBottomPad),
                 ) {
                     items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "channel" }) { index ->
                         val ch = channels[index]
@@ -433,7 +463,8 @@ fun PhoneHome() {
                             }
                         }
                         if (index < channels.itemCount - 1) {
-                            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.75.dp).background(Tokens.Divider))
+                            // Nuvio mock (.nuvio-card space-y-2): cards float apart, no hairline dividers.
+                            Box(Modifier.fillMaxWidth().height(8.dp))
                         }
                     }
                 }

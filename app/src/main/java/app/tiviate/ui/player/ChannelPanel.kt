@@ -670,15 +670,27 @@ internal fun ChannelRow(
     // Inside the phone's Morphe glass sheet the active row uses Morphe's neutral white glass pill, not Tiviate blue.
     val glass = app.tiviate.ui.phone.LocalGlassPanel.current
     val activeText = if (isPlaying && glass) androidx.compose.ui.graphics.Color.White else Tokens.Cyan
+    // Nuvio mock (.nuvio-card): every phone row is a smoked 18dp card (white 0.05 + 0.07 hairline);
+    // the playing one lifts to white 0.10 with a 0.18 border.
+    val nuvioCard = touch && glass
+    val rowShape = if (nuvioCard) RoundedCornerShape(app.tiviate.ui.theme.NuvioDesign.CardCorner) else RoundedCornerShape(14.dp)
     val activeContainer = when {
-        isPlaying && touch && glass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.15f)
+        isPlaying && touch && glass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f)
+        nuvioCard -> androidx.compose.ui.graphics.Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.OVERLAY_CARD)
         isPlaying && touch -> Tokens.Selected
         else -> androidx.compose.ui.graphics.Color.Transparent
     }
     FocusSurface(
         onClick = onClick, onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth().height(64.dp).then(if (isPlaying && !touch) Modifier.border(1.5.dp, Tokens.LiveSoft, RoundedCornerShape(14.dp)) else Modifier),
-        container = activeContainer, shape = RoundedCornerShape(14.dp), scale = 1.02f,
+        modifier = modifier.fillMaxWidth().height(64.dp).then(
+            when {
+                isPlaying && !touch -> Modifier.border(1.5.dp, Tokens.LiveSoft, RoundedCornerShape(14.dp))
+                isPlaying && nuvioCard -> Modifier.border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f), rowShape)
+                nuvioCard -> Modifier.border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = app.tiviate.ui.theme.NuvioDesign.BORDER_CARD), rowShape)
+                else -> Modifier
+            },
+        ),
+        container = activeContainer, shape = rowShape, scale = if (nuvioCard) 1f else 1.02f,
     ) {
         if (channel == null) return@FocusSurface
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

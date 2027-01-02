@@ -54,6 +54,7 @@ object NuvioDesign {
     val NavBottomMargin = 14.dp
     val NavBlur = 26.dp
     val NavBubbleInset = 4.dp // Morphe BUBBLE_INSET_DP / Nuvio insetPx(4.dp): bubble sits 4dp inside the capsule.
+    val BubbleMaxWidth = 96.dp // Morphe GlassCapsuleDrawable INDICATOR_MAX_WIDTH_DP.
     const val NavTopGradientAlpha = 0.78f // #282830
     const val NavBottomGradientAlpha = 0.90f // #121216
     const val NavBorderAlpha = 0.16f
