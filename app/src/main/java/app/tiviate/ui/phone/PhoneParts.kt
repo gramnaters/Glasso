@@ -260,12 +260,27 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                         animationSpec = if (animEnabled) bubbleSpring else snap(),
                         label = "navActiveBubbleX",
                     )
+                    val morpheBubble = ThemeState.glassEngine == app.tiviate.data.GlassEngine.MORPHE
                     Box(
                         Modifier
                             .align(Alignment.CenterStart)
                             .offset(x = bubbleX)
                             .size(width = bubbleWidth, height = bubbleHeight)
-                            .background(Color.White.copy(alpha = 0.20f), CircleShape),
+                            .background(
+                                Color.White.copy(alpha = if (morpheBubble) 0.16f else 0.20f),
+                                CircleShape,
+                            )
+                            .then(
+                                if (morpheBubble) {
+                                    Modifier.border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.22f),
+                                        CircleShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     )
                 }
                 Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {

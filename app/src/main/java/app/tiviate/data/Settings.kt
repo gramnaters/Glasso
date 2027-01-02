@@ -103,6 +103,16 @@ enum class GlassStyle(override val english: String) : Labelled {
     VIVID("Vivid"),
 }
 
+/**
+ * Which glass recipe renders the app chrome.
+ * NUVIO = the ported Nuvio Enhanced 1.1.0 Kyant recipe.
+ * MORPHE = the ported Morphe patches YouTube Liquid Glass recipe (denser smoked material, hard blur, lit rim).
+ */
+enum class GlassEngine(override val english: String) : Labelled {
+    NUVIO("Nuvio"),
+    MORPHE("Morphe"),
+}
+
 enum class FontSize(override val english: String, val scale: Float) : Labelled { SMALL("Small", 0.9f), MEDIUM("Medium", 1.0f), LARGE("Large", 1.15f), XLARGE("Extra large", 1.3f), LARGEST("Largest", 1.6f) }
 
 enum class ClockSize(override val english: String) : Labelled { SMALL("Small"), MEDIUM("Medium"), LARGE("Large") }
@@ -582,6 +592,8 @@ data class AppSettings(
     /** Kyant liquid refraction/blur. Off keeps the lighter static frosted material. */
     val liquidGlassEnabled: Boolean = true,
     val glassStyle: GlassStyle = GlassStyle.BALANCED,
+    /** Which glass recipe renders nav/sheets/cards. Morphe is denser and hides scrolling text behind chrome. */
+    val glassEngine: GlassEngine = GlassEngine.MORPHE,
     val navBarMode: String = "ADAPTIVE",
     val navGlassGlow: Boolean = true,
     val fontSize: FontSize = FontSize.MEDIUM,
@@ -930,6 +942,7 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
             p[GLASS_UI] = next.glassUiEnabled
             p[LIQUID_GLASS] = next.liquidGlassEnabled
             p[GLASS_STYLE] = next.glassStyle.name
+            p[GLASS_ENGINE] = next.glassEngine.name
             p[NAV_BAR_MODE] = next.navBarMode
             p[NAV_GLASS_GLOW] = next.navGlassGlow
             p[FONT_SIZE] = next.fontSize.name
@@ -1176,6 +1189,7 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         glassUiEnabled = p[GLASS_UI] ?: true,
         liquidGlassEnabled = p[LIQUID_GLASS] ?: true,
         glassStyle = enumOr(p[GLASS_STYLE], GlassStyle.BALANCED),
+        glassEngine = enumOr(p[GLASS_ENGINE], GlassEngine.MORPHE),
         navBarMode = p[NAV_BAR_MODE] ?: "ADAPTIVE",
         navGlassGlow = p[NAV_GLASS_GLOW] ?: true,
         fontSize = enumOr(p[FONT_SIZE], FontSize.MEDIUM),
@@ -1494,6 +1508,7 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         private val GLASS_UI = booleanPreferencesKey("glass_ui_enabled")
         private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass_enabled")
         private val GLASS_STYLE = stringPreferencesKey("glass_style")
+        private val GLASS_ENGINE = stringPreferencesKey("glass_engine")
         private val NAV_BAR_MODE = stringPreferencesKey("nav_bar_mode")
         private val NAV_GLASS_GLOW = booleanPreferencesKey("nav_glass_glow")
         private val FONT_SIZE = stringPreferencesKey("font_size")

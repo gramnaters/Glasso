@@ -1,6 +1,8 @@
 package app.tiviate.ui.phone
 
+import app.tiviate.data.GlassStyle
 import app.tiviate.ui.glass.nuvioNavGlass
+import app.tiviate.ui.glass.nuvioPreset
 import app.tiviate.ui.theme.ThemeState
 import app.tiviate.ui.theme.Tokens
 import androidx.compose.foundation.background
@@ -77,46 +79,69 @@ fun Modifier.frostedPanel(corner: Dp = 28.dp): Modifier {
     val glassEnabled = ThemeState.glassUiEnabled
     val liquidEnabled = ThemeState.liquidGlassEnabled
     val glassStyle = ThemeState.glassStyle
+    val morpheEngine = ThemeState.glassEngine == app.tiviate.data.GlassEngine.MORPHE
+    // Nuvio Glass UI preset alphas (Dark/Balanced/Vivid) drive the static panel material.
+    val preset = glassStyle.nuvioPreset
     val transparencyFactor = 1f - ThemeState.transparency / 100f
-    val alphaScale = when (glassStyle) {
-        app.tiviate.data.GlassStyle.DARK -> 1.35f
-        app.tiviate.data.GlassStyle.BALANCED -> 1.0f
-        app.tiviate.data.GlassStyle.VIVID -> 0.82f
-    }
     val surface = Tokens.Surface
     val raised = Tokens.Raised
     val background = Tokens.Background
     val outline = Tokens.Outline
     // Density matches nuvioSheetGlass/nuvioCardGlass so the home panel reads as the same material
     // as settings cards and sheets (the old 0.42/0.64 fill looked like fake see-through glass).
-    val fill = remember(glassStyle, surface, raised, background, transparencyFactor) {
-        Brush.verticalGradient(
-            listOf(
-                androidx.compose.ui.graphics.lerp(raised, Color.White, 0.04f)
-                    .copy(alpha = (0.80f * alphaScale * transparencyFactor).coerceIn(0.22f, 0.97f)),
-                background.copy(alpha = (0.92f * alphaScale * transparencyFactor).coerceIn(0.30f, 0.99f)),
-            ),
-        )
+    val fill = remember(glassStyle, morpheEngine, surface, raised, background, transparencyFactor) {
+        if (morpheEngine) {
+            // Morphe LiquidGlassMenus: #151922 over #0D1017, dense enough that list text stays crisp.
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF171B24).copy(alpha = (0.93f * transparencyFactor).coerceIn(0.50f, 0.99f)),
+                    Color(0xFF0B0E15).copy(alpha = (0.98f * transparencyFactor).coerceIn(0.55f, 1f)),
+                ),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    androidx.compose.ui.graphics.lerp(raised, Color.White, 0.04f)
+                        .copy(alpha = (preset.overlayAlpha * 0.92f * transparencyFactor).coerceIn(0.20f, 0.95f)),
+                    background.copy(alpha = (preset.overlayAlpha * 1.04f * transparencyFactor).coerceIn(0.28f, 0.98f)),
+                ),
+            )
+        }
     }
-    val staticFill = remember(glassStyle, surface, raised, background, transparencyFactor) {
-        Brush.verticalGradient(
-            listOf(
-                raised.copy(alpha = (0.86f * alphaScale * transparencyFactor).coerceIn(0.38f, 0.96f)),
-                background.copy(alpha = (0.94f * alphaScale * transparencyFactor).coerceIn(0.45f, 0.98f)),
-            ),
-        )
+    val staticFill = remember(glassStyle, morpheEngine, surface, raised, background, transparencyFactor) {
+        if (morpheEngine) {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF151922).copy(alpha = (0.96f * transparencyFactor).coerceIn(0.55f, 1f)),
+                    Color(0xFF0D1017).copy(alpha = (0.99f * transparencyFactor).coerceIn(0.60f, 1f)),
+                ),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    raised.copy(alpha = (preset.overlayAlpha * transparencyFactor).coerceIn(0.35f, 0.97f)),
+                    background.copy(alpha = ((preset.overlayAlpha + 0.06f) * transparencyFactor).coerceIn(0.40f, 0.99f)),
+                ),
+            )
+        }
     }
-    val sheen = remember {
+    val sheen = remember(morpheEngine) {
         Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+            listOf(Color.White.copy(alpha = if (morpheEngine) 0.08f else 0.10f), Color.Transparent),
             startY = 0f,
             endY = 180f,
         )
     }
-    val rim = remember {
-        Brush.verticalGradient(
-            listOf(Tokens.GlassRim, Color.White.copy(alpha = 0.05f)),
-        )
+    val rim = remember(morpheEngine) {
+        if (morpheEngine) {
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f)),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Tokens.GlassRim, Color.White.copy(alpha = 0.05f)),
+            )
+        }
     }
     if (!glassEnabled) {
         return this.clip(shape).background(surface, shape).border(1.dp, outline.copy(alpha = 0.7f), shape)

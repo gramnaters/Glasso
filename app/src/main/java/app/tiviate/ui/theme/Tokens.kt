@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import app.tiviate.data.AppSettings
 import app.tiviate.data.BackgroundTheme
 import app.tiviate.data.ClockSize
+import app.tiviate.data.GlassEngine
 import app.tiviate.data.GlassStyle
 import app.tiviate.data.LogoStyle
 
@@ -32,6 +33,8 @@ object ThemeState {
     var glassUiEnabled by mutableStateOf(true)
     var liquidGlassEnabled by mutableStateOf(true)
     var glassStyle by mutableStateOf(GlassStyle.BALANCED)
+    /** Which glass recipe renders chrome: Nuvio or the denser Morphe liquid glass. */
+    var glassEngine by mutableStateOf(GlassEngine.MORPHE)
     /** 0 (solid) … 60 % see-through panels. */
     var transparency by mutableStateOf(0)
     var animations by mutableStateOf(true)
@@ -62,6 +65,7 @@ object ThemeState {
         glassUiEnabled = s.glassUiEnabled
         liquidGlassEnabled = s.liquidGlassEnabled
         glassStyle = s.glassStyle
+        glassEngine = s.glassEngine
         transparency = s.panelTransparency.coerceIn(0, 60)
         animations = s.animations
         logoStyle = s.logoStyle
@@ -127,16 +131,14 @@ object Tokens {
     /** Accent-derived brand gradient; it follows the selected accent instead of staying cyan/blue. */
     val BrandGradient: Brush
         get() {
-            val accent = Cyan
-            val cached = brandCache
-            if (cached != null && cached.first == accent) return cached.second
+            val accent = ThemeState.accent
             return Brush.horizontalGradient(
                 listOf(
                     androidx.compose.ui.graphics.lerp(accent, Color.White, 0.30f),
                     accent,
                     androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.16f),
                 ),
-            ).also { brandCache = accent to it }
+            )
         }
 
     /** TVs draw Tiviate at 960 × 540 dp (2× on a 1080p panel), so margins stay small: 24 dp = 48 px. */
@@ -164,20 +166,14 @@ object Tokens {
     /** Focused rows and cards: a glow of the accent over the raised surface (white text stays readable). */
     val Focused: Color
         get() {
-            val accent = Cyan
-            val key = AccentKey(accent, ThemeState.background)
-            val cached = focusedCache
-            if (cached != null && cached.first == key) return cached.second
-            return accent.copy(alpha = 0.38f).compositeOver(Raised).also { focusedCache = key to it }
+            val accent = ThemeState.accent
+            return accent.copy(alpha = 0.38f).compositeOver(Raised)
         }
     /** The selected (current) item when not focused: a faint accent tint. */
     val Selected: Color
         get() {
-            val accent = Cyan
-            val key = AccentKey(accent, ThemeState.background)
-            val cached = selectedCache
-            if (cached != null && cached.first == key) return cached.second
-            return accent.copy(alpha = 0.12f).compositeOver(Surface).also { selectedCache = key to it }
+            val accent = ThemeState.accent
+            return accent.copy(alpha = 0.12f).compositeOver(Surface)
         }
 
     val LogoShape: Shape get() = when (ThemeState.logoStyle) {

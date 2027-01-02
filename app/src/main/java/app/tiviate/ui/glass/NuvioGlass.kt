@@ -45,6 +45,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import app.tiviate.data.GlassEngine
 import app.tiviate.data.GlassStyle
 import app.tiviate.ui.theme.ThemeState
 import app.tiviate.ui.theme.Tokens
@@ -72,6 +73,9 @@ class NuvioBackdrop internal constructor(
     internal var sourceCoordinates: LayoutCoordinates? by mutableStateOf(null)
 
     override val isCoordinatesDependent: Boolean = true
+
+    /** Nuvio parity: false until the source node has reported coordinates. */
+    val isReady: Boolean get() = sourceCoordinates != null
 
     override fun DrawScope.drawBackdrop(
         density: Density,
@@ -173,6 +177,28 @@ private class NuvioBackdropSourceNode(
 }
 
 /**
+ * Nuvio Enhanced "Glass UI" static preset, ported exactly from
+ * AppBackground.kt `GlassUiPreset.style()` (1.1.0):
+ * Dark .72/.88/.50/.08 · Balanced .54/.80/.35/.12 · Vivid .36/.70/.22/.18.
+ *
+ * In Nuvio these alphas only theme the STATIC frosted material on cards, sheets, dialogs and
+ * menus. They do NOT change the live Kyant blur/lens recipe (which has fixed per-surface values).
+ */
+data class NuvioGlassPreset(
+    val cardAlpha: Float,
+    val overlayAlpha: Float,
+    val dim: Float,
+    val hairlineAlpha: Float,
+)
+
+val GlassStyle.nuvioPreset: NuvioGlassPreset
+    get() = when (this) {
+        GlassStyle.DARK -> NuvioGlassPreset(0.72f, 0.88f, 0.50f, 0.08f)
+        GlassStyle.BALANCED -> NuvioGlassPreset(0.54f, 0.80f, 0.35f, 0.12f)
+        GlassStyle.VIVID -> NuvioGlassPreset(0.36f, 0.70f, 0.22f, 0.18f)
+    }
+
+/**
  * The reusable Nuvio glass surface recipe. [tint] is drawn over the refracted/blurred backdrop;
  * [fallback] is used on older Android or when no backdrop source is attached.
  */
@@ -188,52 +214,45 @@ fun Modifier.nuvioGlassSurface(
     withHighlight: Boolean = true,
     withShadow: Boolean = false,
     enableLens: Boolean = true,
+    // Morphe engine overrides (null = use the Nuvio preset-derived value).
+    tintAlphaOverride: Float? = null,
+    staticAlphaOverride: Float? = null,
+    blurOverride: Dp? = null,
+    vibrancyEvenDark: Boolean = false,
 ): Modifier {
     if (!ThemeState.glassUiEnabled) {
         return this.clip(shape).background(fallback.copy(alpha = 1f))
     }
     val style = ThemeState.glassStyle
+    val preset = style.nuvioPreset
     val liquid = ThemeState.liquidGlassEnabled
     val transparencyFactor = (1f - ThemeState.transparency / 100f).coerceIn(0.25f, 1f)
-    val blurFactor = when (style) {
-        GlassStyle.DARK -> 1.45f
-        GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 0.72f
-    }
-    val refractionFactor = when (style) {
-        GlassStyle.DARK -> 0.65f
-        GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 1.45f
-    }
-    val tintFactor = when (style) {
-        GlassStyle.DARK -> 1.75f
-        GlassStyle.BALANCED -> 1.0f
-        GlassStyle.VIVID -> 0.55f
-    }
-    val styledTint = tint.copy(alpha = (tint.alpha * tintFactor * transparencyFactor).coerceIn(0f, 0.94f))
-    val staticAlpha = when (style) {
-        GlassStyle.DARK -> 0.93f
-        GlassStyle.BALANCED -> 0.76f
-        GlassStyle.VIVID -> 0.56f
-    } * transparencyFactor
-    val effectiveBlur = blurRadius * blurFactor
+    // The Dark/Balanced/Vivid preset only tunes the static frosted material alphas.
+    // Live Kyant blur/lens/tint keep the exact per-surface Nuvio recipe values.
+    val baseTintAlpha = tintAlphaOverride ?: tint.alpha
+    val styledTint = tint.copy(alpha = (baseTintAlpha * transparencyFactor).coerceIn(0f, 0.97f))
+    val staticAlpha = ((staticAlphaOverride ?: preset.overlayAlpha) * transparencyFactor).coerceIn(0.35f, 0.97f)
+    val effectiveBlur = blurOverride ?: blurRadius
     val lensEnabled = liquid && enableLens
     val effectiveRefractionHeight = if (lensEnabled) refractionHeight else 0.dp
-    val effectiveRefractionAmount = if (lensEnabled) refractionAmount * refractionFactor else 0.dp
+    val effectiveRefractionAmount = if (lensEnabled) refractionAmount else 0.dp
     // Static Glass UI: translucent material without Kyant's live refraction/render-effect chain.
     if (!liquid) {
-        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.35f, 0.96f)))
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.45f, 0.97f)))
     }
     // Kyant's RenderEffect path starts at Android 12 (API 31). RuntimeShader lens refraction starts at 33;
     // the library no-ops the lens effect on older versions while retaining blur/vibrancy.
-    if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.55f, 0.96f)))
+    // Nuvio parity: fall back to static frost if the backdrop source hasn't reported coordinates yet.
+    val nuvioBackdrop = backdrop as? NuvioBackdrop
+    val isReady = nuvioBackdrop?.isReady == true
+    if (backdrop == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || !isReady) {
+        return this.clip(shape).background(fallback.copy(alpha = staticAlpha.coerceIn(0.60f, 0.97f)))
     }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (withVibrancy && style != GlassStyle.DARK) vibrancy()
+            if (withVibrancy && (vibrancyEvenDark || style != GlassStyle.DARK)) vibrancy()
             if (effectiveBlur > 0.dp) blur(effectiveBlur.toPx())
             if (effectiveRefractionHeight > 0.dp && effectiveRefractionAmount > 0.dp) {
                 lens(
@@ -278,6 +297,9 @@ fun Modifier.nuvioGlass(
 /** Nuvio's floating navigation pill material: dark smoked glass with blur and edge refraction. */
 @Composable
 fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glow: Boolean = true): Modifier {
+    if (ThemeState.glassUiEnabled && ThemeState.glassEngine == GlassEngine.MORPHE) {
+        return morpheNavGlass(backdrop = backdrop, glow = glow)
+    }
     val shape = androidx.compose.foundation.shape.CircleShape
     val glassOn = ThemeState.glassUiEnabled
     val rimColorOff = Tokens.Outline.copy(alpha = 0.6f)
@@ -288,10 +310,13 @@ fun Modifier.nuvioNavGlass(backdrop: Backdrop? = LocalNuvioBackdrop.current, glo
     // static glass layer), so the real blur/refraction stays visible instead of being covered by
     // an opaque gradient. It only guarantees contrast if the backdrop layer is not ready.
     val barTint = Color(0xFF1C1C1E).copy(alpha = 0.42f)
+    // Dense smoked base behind the live pass: Nuvio's SolidGlassBar is #1C1C1E @ 82%.
+    // It only shows through before the backdrop layer is ready; the live blurred layer
+    // paints opaquely over it once capturing.
     val barBase = Brush.verticalGradient(
         listOf(
-            Color(0xFF232329).copy(alpha = 0.52f),
-            Color(0xFF101014).copy(alpha = 0.62f),
+            Color(0xFF232329).copy(alpha = 0.72f),
+            Color(0xFF101014).copy(alpha = 0.82f),
         ),
     )
     return this
@@ -366,13 +391,19 @@ fun Modifier.nuvioSheetGlass(
     containerColor: Color = Tokens.Surface,
     backdrop: Backdrop? = LocalNuvioBackdrop.current,
 ): Modifier {
+    if (ThemeState.glassUiEnabled && ThemeState.glassEngine == GlassEngine.MORPHE) {
+        return morpheSheetGlass(shape = shape, containerColor = containerColor, backdrop = backdrop)
+    }
     val glassOn = ThemeState.glassUiEnabled
+    val preset = ThemeState.glassStyle.nuvioPreset
+    // Static frost base uses the preset's overlay alpha (Dark .88 / Balanced .80 / Vivid .70).
     val sheetBase = Brush.verticalGradient(
         listOf(
-            Color(0xFF1B1B21).copy(alpha = 0.86f),
-            Color(0xFF0D0D12).copy(alpha = 0.92f),
+            Color(0xFF1B1B21).copy(alpha = preset.overlayAlpha),
+            Color(0xFF0D0D12).copy(alpha = (preset.overlayAlpha + 0.06f).coerceAtMost(0.97f)),
         ),
     )
+    val hairline = (preset.hairlineAlpha + 0.06f).coerceIn(0.08f, 0.24f)
     return this
         .clip(shape)
         .background(if (glassOn) sheetBase else Brush.verticalGradient(listOf(containerColor, containerColor)), shape)
@@ -386,7 +417,7 @@ fun Modifier.nuvioSheetGlass(
             refractionAmount = 32.dp,
             withShadow = true,
         )
-        .border(0.75.dp, Color.White.copy(alpha = if (glassOn) 0.14f else 0.08f), shape)
+        .border(0.75.dp, Color.White.copy(alpha = if (glassOn) hairline else 0.08f), shape)
 }
 
 /** Small Nuvio card/chip glass recipe. Set [allowLiveLens] to false for dense small chips/rows. */
@@ -397,17 +428,28 @@ fun Modifier.nuvioCardGlass(
     fallback: Color = Tokens.Surface.copy(alpha = 0.94f),
     blurRadius: Dp = 14.dp,
     allowLiveLens: Boolean = true,
-): Modifier = nuvioGlassSurface(
-    backdrop = if (allowLiveLens) LocalNuvioAmbientBackdrop.current else null,
-    shape = shape,
-    tint = tint,
-    fallback = fallback,
-    blurRadius = if (allowLiveLens) blurRadius else 0.dp,
-    refractionHeight = if (allowLiveLens) 8.dp else 0.dp,
-    refractionAmount = if (allowLiveLens) 14.dp else 0.dp,
-    withShadow = false,
-    enableLens = allowLiveLens,
-)
+): Modifier {
+    if (ThemeState.glassUiEnabled && ThemeState.glassEngine == GlassEngine.MORPHE) {
+        return morpheCardGlass(
+            shape = shape,
+            tint = tint,
+            fallback = fallback,
+            blurRadius = blurRadius,
+            allowLiveLens = allowLiveLens,
+        )
+    }
+    return nuvioGlassSurface(
+        backdrop = if (allowLiveLens) LocalNuvioAmbientBackdrop.current else null,
+        shape = shape,
+        tint = tint,
+        fallback = fallback,
+        blurRadius = if (allowLiveLens) blurRadius else 0.dp,
+        refractionHeight = if (allowLiveLens) 8.dp else 0.dp,
+        refractionAmount = if (allowLiveLens) 14.dp else 0.dp,
+        withShadow = false,
+        enableLens = allowLiveLens,
+    )
+}
 
 /** A simple glass container for call sites that need a Box wrapper rather than a modifier. */
 @Composable

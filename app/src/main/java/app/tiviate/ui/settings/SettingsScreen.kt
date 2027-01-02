@@ -3130,17 +3130,31 @@ private fun AppearanceSection() {
                 caption = t("Live refraction and blur on the navigation bar, sheets, player controls and cinematic surfaces."),
             )
             DropdownValueRow(
-                t("Glass style"),
-                settings.glassStyle.label,
-                "setting_glass_style",
-                options = app.tiviate.data.GlassStyle.entries,
-                selected = settings.glassStyle,
+                t("Glass engine"),
+                settings.glassEngine.label,
+                "setting_glass_engine",
+                options = app.tiviate.data.GlassEngine.entries,
+                selected = settings.glassEngine,
                 optionLabel = { it.label },
-                onSelect = { style ->
-                    app.tiviate.ui.theme.ThemeState.glassStyle = style
-                    update { it.copy(glassStyle = style) }
+                onSelect = { engine ->
+                    app.tiviate.ui.theme.ThemeState.glassEngine = engine
+                    update { it.copy(glassEngine = engine) }
                 },
             )
+            if (settings.glassEngine == app.tiviate.data.GlassEngine.NUVIO) {
+                DropdownValueRow(
+                    t("Glass style"),
+                    settings.glassStyle.label,
+                    "setting_glass_style",
+                    options = app.tiviate.data.GlassStyle.entries,
+                    selected = settings.glassStyle,
+                    optionLabel = { it.label },
+                    onSelect = { style ->
+                        app.tiviate.ui.theme.ThemeState.glassStyle = style
+                        update { it.copy(glassStyle = style) }
+                    },
+                )
+            }
         }
         ValueRow(
             t("App icon"),
