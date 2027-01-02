@@ -147,7 +147,12 @@ fun BottomSheet(
             .pointerInput(dismiss) { detectTapGestures { dismiss?.invoke() } },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Box(Modifier.fillMaxSize().padding(top = top).background(Tokens.ScrimSoft).testTag("${tag}_dim"))
+        Box(
+            Modifier.fillMaxSize().padding(top = top)
+                // Morphe Glass menus Dim: black alpha = menuGlassDim% (default 20 -> #33000000).
+                .background(Color.Black.copy(alpha = (app.tiviate.ui.theme.ThemeState.menuGlassDim / 100f).coerceIn(0f, 0.8f)))
+                .testTag("${tag}_dim"),
+        )
         val maxSheet = if (top > 0.dp && top < maxHeight) maxHeight - top else maxHeight * 0.85f
         AnimatedVisibility(
             shown,

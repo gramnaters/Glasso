@@ -6,67 +6,80 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import app.tiviate.ui.theme.ThemeState
+import app.tiviate.ui.theme.Tokens
 
 /**
- * Morphe Patches (YouTube) Liquid Glass recipe, ported to Glasso's Kyant core.
+ * Exact Morphe Patches (YouTube) **standard** glass engine, ported to Glasso's Kyant backdrop.
  *
- * Values are taken directly from the Morphe source:
- *  - LiquidGlassCapsule: TINT_DARK #1A1C22, fallback alpha floor 0.52 dark / 0.68 light,
- *    contrast tint 0.55, BAR style shift 5.5+15*0.9 ≈ 19dp, shadow 0.22 / 10.5dp / +3dp.
- *  - LiquidGlassMenus: TINT_DARK #151922, no-copy tint #101520, menu tint clamp 0.16..0.72
- *    (+0.10 dark), no-copy alpha 0.68..0.86, blur 24dp + 2.5dp, MENU shift ≈ 15dp.
- *  - LiquidGlassEngine RIM_DARK diagonal: white .28 → #D8F0FF .08 → #FFF1E6 .18;
- *    top sheen white .11 * gloss over the top 42% (capsule) / 30% (menu).
+ * Every colour / alpha / width below is taken verbatim from the Morphe source
+ * (GlassCapsuleDrawable.java dark style + GlassMenusPatch.java GlassDrawable). The AGSL
+ * "Liquid Glass" engine is intentionally NOT ported: it needs Android 13 (API 33), while the
+ * target device runs the standard RenderEffect glass (API 31/32).
  *
- * Glasso's Kyant backdrop records the RAW page (Morphe pre-blurs its own copy), so the blur
- * radii here are pushed up to the values that actually erase scrolling text behind chrome.
+ * Architecture parity: in Morphe the density comes from a real blurred copy of the content
+ * behind the chrome; the painted fill is only a light tint. Glasso's [nuvioGlassSurface]
+ * supplies that blurred layer. A near-opaque fallback is painted whenever the backdrop is not
+ * ready / unsupported so chrome is never see-through.
  */
 object MorpheGlass {
-    // Exact Morphe tint colours.
-    val NavTint = Color(0xFF1A1C22)
-    val SheetTint = Color(0xFF151922)
-    val SheetDeep = Color(0xFF0D1017)
-    val CardTint = Color(0xFF1B1F28)
-    val LightTint = Color(0xFFF7FAFF)
+    // ---- Exact dark-style capsule palette (GlassCapsuleDrawable.java:430-442) ----
+    val NavSheen = Color(0x1AFFFFFF)        // white 0.10
+    val NavStrokeTop = Color(0x4DFFFFFF)    // white 0.30
+    val NavStrokeBottom = Color(0x0FFFFFFF) // white 0.06
+    val NavRimEnd = Color(0x80FFFFFF)       // white 0.50
+    val NavRimMiddle = Color(0x1FFFFFFF)    // white 0.12
+    val NavBevel = Color(0x59000000)        // black 0.35
+    val NavBubble = Color(0x26FFFFFF)       // white 0.15
+    val NavFillBase: Color
+        @Composable get() = androidx.compose.ui.graphics.lerp(Tokens.Background, Color.White, 0.14f)
 
-    // Dense material: these floors are what stop list text reading through the bar/sheet.
-    const val NAV_TINT_ALPHA = 0.58f
-    const val NAV_STATIC_ALPHA = 0.76f
-    val NAV_BLUR = 22.dp
-    val NAV_LENS_HEIGHT = 19.dp
-    val NAV_LENS_AMOUNT = 19.dp
+    // ---- Exact menu/sheet palette (GlassMenusPatch.java:1305-1316) ----
+    val SheetFillBase = Color(0xFF141414) // mix(#000, #FFF, 0.08)
+    val SheetRim = Color(0x30FFFFFF)      // white 0x30 / 255 = 0.188
+    val SheetScrim = Color(0x33000000)    // black 0.20
 
-    const val SHEET_TINT_ALPHA = 0.46f
-    const val SHEET_STATIC_ALPHA = 0.85f
-    val SHEET_BLUR = 26.dp
-    val SHEET_LENS_HEIGHT = 15.dp
-    val SHEET_LENS_AMOUNT = 24.dp
+    // ---- Geometry (GlassCapsuleDrawable.java:161-168) ----
+    val BubbleInset = 4.dp
+    val BubbleMaxWidth = 96.dp
+    val StrokeWidth = 1.dp
+    val RimWidth = 1.5.dp
+    val BevelWidth = 1.dp
 
-    /** Minimum body a card tint gets so the default near-clear white tint still reads as glass. */
-    const val CARD_TINT_FLOOR = 0.16f
-    /** Minimum density of a card's static/fallback material; explicit denser fallbacks are honoured. */
-    const val CARD_STATIC_ALPHA = 0.78f
-    val CARD_BLUR = 18.dp
-    val CARD_LENS_HEIGHT = 10.dp
-    val CARD_LENS_AMOUNT = 16.dp
+    // Glasso uses a strong hard blur on its own captured backdrop (Morphe YouTube relies on the
+    // app's translucent nav blur; Glasso has no equivalent system layer).
+    val NavBlur = 26.dp
+    val SheetBlur = 24.dp
+    val CardBlur = 18.dp
+
+    /** Morphe opacity slider maps with denominator 50, not 100 (default 20 -> scale 0.4). */
+    fun navOpacityScale(): Float = (ThemeState.navGlassOpacity.coerceIn(0, 100) / 50f).coerceAtMost(2f)
+
+    /** Standard dark capsule fill alpha: 0.50 * opacityScale, clamped to 1. */
+    fun navFillAlpha(): Float = (0.50f * navOpacityScale()).coerceIn(0.02f, 1f)
+
+    /** Morphe menu fill alpha = opacity% / 100 (byte-exact 255*p/100 ~= p/100). */
+    fun sheetFillAlpha(): Float = ThemeState.menuGlassOpacity.coerceIn(0, 100) / 100f
+
+    /** Without a blur source Morphe floors menu opacity at 92%. */
+    fun sheetFallbackAlpha(): Float =
+        (maxOf(ThemeState.menuGlassOpacity, 92).coerceIn(0, 100)) / 100f
 }
 
 /**
- * Morphe floating navigation capsule: dense smoked glass, hard blur, 19dp edge lens and the
- * signature diagonal Fresnel rim + top sheen.
+ * Morphe floating navigation capsule: hard blur-first smoked glass with the exact painted
+ * sheen / bevel / Fresnel rim / top-bottom stroke from GlassCapsuleDrawable.
  */
 @Composable
 fun Modifier.morpheNavGlass(
@@ -74,161 +87,175 @@ fun Modifier.morpheNavGlass(
     glow: Boolean = true,
 ): Modifier {
     val shape = CircleShape
-    // Dense smoked base behind the live pass (Morphe SolidGlassBar fallback floor).
-    val base = Brush.verticalGradient(
-        listOf(
-            Color(0xFF262A33).copy(alpha = 0.88f),
-            Color(0xFF0E1016).copy(alpha = 0.94f),
-        ),
-    )
+    val fillBase = MorpheGlass.NavFillBase
+    val fillAlpha = MorpheGlass.navFillAlpha()
+    val rimStrength = if (glow) 1f else 0.6f
     return this
+        .shadow(
+            elevation = if (glow) 12.dp else 7.dp,
+            shape = shape,
+            ambientColor = Color.Black,
+            spotColor = Color.Black,
+        )
         .clip(shape)
-        .background(base, shape)
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = MorpheGlass.NavTint,
-            fallback = MorpheGlass.NavTint,
-            blurRadius = MorpheGlass.NAV_BLUR,
-            refractionHeight = MorpheGlass.NAV_LENS_HEIGHT,
-            refractionAmount = MorpheGlass.NAV_LENS_AMOUNT,
-            withVibrancy = true,
-            withHighlight = true,
-            withShadow = true,
-            tintAlphaOverride = MorpheGlass.NAV_TINT_ALPHA,
-            staticAlphaOverride = MorpheGlass.NAV_STATIC_ALPHA,
-            vibrancyEvenDark = true,
+            tint = fillBase,
+            fallback = fillBase,
+            blurRadius = MorpheGlass.NavBlur,
+            withVibrancy = false,
+            withHighlight = false,
+            withShadow = false,
+            enableLens = false,
+            tintAlphaOverride = fillAlpha,
+            staticAlphaOverride = 0.92f,
         )
-        .morpheRim(shape, RimKind.NAV, glow)
+        .morpheCapsulePaint(rimStrength)
 }
 
 /**
- * Morphe bottom sheet / dialog / drawer material: denser than the bar, with a 26dp hard blur and
- * a 1dp lit rim. Used by every sheet/menu so they share one material.
+ * The capsule's own painted finish in Morphe draw order:
+ * sheen (behind content) -> content/bubble -> inner bevel -> horizontal Fresnel rim -> vertical stroke.
+ */
+private fun Modifier.morpheCapsulePaint(rimStrength: Float): Modifier = this.drawWithCache {
+    val h = size.height
+    val w = size.width
+    val radius = h / 2f // CircleShape / full pill
+    val sheen = Brush.verticalGradient(
+        colors = listOf(MorpheGlass.NavSheen, Color.Transparent),
+        startY = 0f,
+        endY = h,
+    )
+    val stroke = Brush.verticalGradient(
+        colors = listOf(
+            MorpheGlass.NavStrokeTop.copy(alpha = MorpheGlass.NavStrokeTop.alpha * rimStrength),
+            MorpheGlass.NavStrokeBottom.copy(alpha = MorpheGlass.NavStrokeBottom.alpha * rimStrength),
+        ),
+        startY = 0f,
+        endY = h,
+    )
+    val endStop = minOf(0.5f, if (w > 0f) radius / w else 0.5f)
+    val rim = Brush.horizontalGradient(
+        colorStops = arrayOf(
+            0f to MorpheGlass.NavRimEnd.copy(alpha = MorpheGlass.NavRimEnd.alpha * rimStrength),
+            endStop to MorpheGlass.NavRimMiddle.copy(alpha = MorpheGlass.NavRimMiddle.alpha * rimStrength),
+            (1f - endStop) to MorpheGlass.NavRimMiddle.copy(alpha = MorpheGlass.NavRimMiddle.alpha * rimStrength),
+            1f to MorpheGlass.NavRimEnd.copy(alpha = MorpheGlass.NavRimEnd.alpha * rimStrength),
+        ),
+        startX = 0f,
+        endX = w,
+    )
+    val bevelW = MorpheGlass.BevelWidth.toPx()
+    val rimW = MorpheGlass.RimWidth.toPx()
+    val strokeW = MorpheGlass.StrokeWidth.toPx()
+    val rimInset = rimW / 2f
+    onDrawWithContent {
+        // 1. Sheen is a background layer (Morphe draws it before the indicator/icons).
+        drawRect(sheen)
+        // 2. Capsule content + active bubble.
+        drawContent()
+        // 3. Inner dark bevel, inset 2dp (RIM 1.5 + BEVEL/2 0.5).
+        val bevelInset = MorpheGlass.RimWidth.toPx() + bevelW / 2f
+        drawRoundRect(
+            color = MorpheGlass.NavBevel.copy(alpha = MorpheGlass.NavBevel.alpha * rimStrength),
+            topLeft = Offset(bevelInset, bevelInset),
+            size = Size(w - bevelInset * 2f, h - bevelInset * 2f),
+            cornerRadius = CornerRadius((radius - bevelInset).coerceAtLeast(0f)),
+            style = Stroke(width = bevelW),
+        )
+        // 4. Horizontal Fresnel rim (1.5dp), centered on a 0.75dp-inset path.
+        drawRoundRect(
+            brush = rim,
+            topLeft = Offset(rimInset, rimInset),
+            size = Size(w - rimW, h - rimW),
+            cornerRadius = CornerRadius((radius - rimInset).coerceAtLeast(0f)),
+            style = Stroke(width = rimW),
+        )
+        // 5. Top->bottom stroke gradient (1dp) on the same inset path.
+        drawRoundRect(
+            brush = stroke,
+            topLeft = Offset(rimInset, rimInset),
+            size = Size(w - rimW, h - rimW),
+            cornerRadius = CornerRadius((radius - rimInset).coerceAtLeast(0f)),
+            style = Stroke(width = strokeW),
+        )
+    }
+}
+
+/**
+ * Morphe glass bottom sheet / menu / dialog: 24dp hard blur -> exact #141414 fill (30% default)
+ * -> 1dp #30FFFFFF inner rim. Glasso keeps the Nuvo 28dp top corners (layout comp) rather than
+ * Morphe's 12dp; the material recipe is identical.
  */
 @Composable
 fun Modifier.morpheSheetGlass(
     shape: Shape,
-    containerColor: Color,
+    corner: Dp = 28.dp,
+    containerColor: Color = Tokens.Surface,
     backdrop: Backdrop? = LocalNuvioBackdrop.current,
 ): Modifier {
-    val base = Brush.verticalGradient(
-        listOf(
-            MorpheGlass.SheetTint.copy(alpha = 0.86f),
-            MorpheGlass.SheetDeep.copy(alpha = 0.93f),
-        ),
-    )
+    val fill = MorpheGlass.SheetFillBase
     return this
         .clip(shape)
-        .background(base, shape)
         .nuvioGlassSurface(
             backdrop = backdrop,
             shape = shape,
-            tint = MorpheGlass.SheetTint,
-            fallback = containerColor,
-            blurRadius = MorpheGlass.SHEET_BLUR,
-            refractionHeight = MorpheGlass.SHEET_LENS_HEIGHT,
-            refractionAmount = MorpheGlass.SHEET_LENS_AMOUNT,
-            withVibrancy = true,
-            withHighlight = true,
-            withShadow = true,
-            tintAlphaOverride = MorpheGlass.SHEET_TINT_ALPHA,
-            staticAlphaOverride = MorpheGlass.SHEET_STATIC_ALPHA,
-            vibrancyEvenDark = true,
+            tint = fill,
+            fallback = fill,
+            blurRadius = ThemeState.menuGlassBlur.coerceIn(4, 60).dp,
+            withVibrancy = false,
+            withHighlight = false,
+            withShadow = false,
+            enableLens = false,
+            tintAlphaOverride = MorpheGlass.sheetFillAlpha(),
+            staticAlphaOverride = MorpheGlass.sheetFallbackAlpha(),
         )
-        .morpheRim(shape, RimKind.SHEET, glow = true)
+        .morpheSheetRim(corner)
+}
+
+/** Exact 1dp #30FFFFFF rim drawn inside the sheet (GlassMenusPatch GlassDrawable rim). */
+private fun Modifier.morpheSheetRim(corner: Dp): Modifier = this.drawWithCache {
+    val strokeW = MorpheGlass.StrokeWidth.toPx()
+    val inset = strokeW / 2f
+    val r = corner.toPx() - inset
+    onDrawWithContent {
+        drawContent()
+        drawRoundRect(
+            color = MorpheGlass.SheetRim,
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - strokeW, size.height - strokeW),
+            cornerRadius = CornerRadius(r.coerceAtLeast(0f)),
+            style = Stroke(width = strokeW),
+        )
+    }
 }
 
 /**
- * Morphe card/chip material: denser frosted glass for in-content cards. The caller's tint colour
- * (danger, primary, player black…) and explicit fallback alpha are preserved — only a minimum body
- * and the hard Morphe blur are applied, so semantic surfaces keep their meaning.
- * Reuses the ambient backdrop (cards live inside scrolling content).
+ * Morphe card/chip glass. Caller semantic tints (danger/primary/player black) and explicit
+ * fallback alphas are preserved; only a minimum body and the hard Morphe blur are applied.
  */
 @Composable
 fun Modifier.morpheCardGlass(
     shape: Shape,
     tint: Color,
     fallback: Color,
-    blurRadius: Dp = MorpheGlass.CARD_BLUR,
+    blurRadius: Dp = MorpheGlass.CardBlur,
     allowLiveLens: Boolean = true,
 ): Modifier {
-    // Give near-clear default tints a little body while leaving strong/semantic tints untouched.
-    val morpheTint = tint.copy(alpha = maxOf(tint.alpha, MorpheGlass.CARD_TINT_FLOOR))
-    // Honour explicitly dense fallbacks (0.92–0.96) but never let a card sink below the Morphe floor.
-    val staticAlpha = maxOf(fallback.alpha, MorpheGlass.CARD_STATIC_ALPHA).coerceAtMost(0.97f)
-    val effectiveBlur = if (allowLiveLens) maxOf(blurRadius, MorpheGlass.CARD_BLUR) else 0.dp
+    val morpheTint = tint.copy(alpha = maxOf(tint.alpha, 0.16f))
+    val staticAlpha = maxOf(fallback.alpha, 0.78f).coerceAtMost(0.97f)
+    val effectiveBlur = if (allowLiveLens) maxOf(blurRadius, MorpheGlass.CardBlur) else 0.dp
     return nuvioGlassSurface(
         backdrop = if (allowLiveLens) LocalNuvioAmbientBackdrop.current else null,
         shape = shape,
         tint = morpheTint,
         fallback = fallback,
         blurRadius = effectiveBlur,
-        refractionHeight = if (allowLiveLens) MorpheGlass.CARD_LENS_HEIGHT else 0.dp,
-        refractionAmount = if (allowLiveLens) MorpheGlass.CARD_LENS_AMOUNT else 0.dp,
-        withVibrancy = true,
-        withHighlight = true,
+        withVibrancy = false,
+        withHighlight = false,
         withShadow = false,
-        enableLens = allowLiveLens,
+        enableLens = false,
         staticAlphaOverride = staticAlpha,
-        vibrancyEvenDark = true,
     )
 }
-
-private enum class RimKind { NAV, SHEET }
-
-/**
- * The Morphe lit edge: a diagonal Fresnel rim plus a soft top sheen, drawn over the glass content.
- * Colours/alphas mirror LiquidGlassEngine RIM_DARK and drawFinish().
- */
-private fun Modifier.morpheRim(shape: Shape, kind: RimKind, glow: Boolean): Modifier =
-    this.drawWithCache {
-        val isNav = kind == RimKind.NAV
-        val strength = if (glow) 1f else 0.62f
-        val rimWidth = (if (isNav) 1.15.dp else 1.0.dp).toPx()
-        val rimBrush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = (if (isNav) 0.30f else 0.20f) * strength),
-                Color(0xFFD8F0FF).copy(alpha = (if (isNav) 0.10f else 0.06f) * strength),
-                Color(0xFFFFF1E6).copy(alpha = (if (isNav) 0.20f else 0.12f) * strength),
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height),
-        )
-        val sheenAlpha = (if (isNav) 0.10f else 0.085f) * strength
-        val sheenTop = (if (isNav) 2.2.dp else 1.5.dp).toPx()
-        val sheenHeight = if (isNav) {
-            minOf(size.height * 0.42f, 26.dp.toPx())
-        } else {
-            minOf(size.height * 0.30f, 18.dp.toPx())
-        }
-        val sheenBrush = Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color.White.copy(alpha = sheenAlpha),
-                1f to Color.Transparent,
-            ),
-            startY = sheenTop,
-            endY = sheenTop + sheenHeight,
-        )
-        val outline: Outline = shape.createOutline(size, layoutDirection, this)
-        val clip = Path().apply {
-            when (outline) {
-                is Outline.Rounded -> addRoundRect(outline.roundRect)
-                is Outline.Generic -> addPath(outline.path)
-                is Outline.Rectangle -> addRect(Rect(0f, 0f, size.width, size.height))
-            }
-        }
-        onDrawWithContent {
-            drawContent()
-            clipPath(clip) {
-                drawRect(
-                    brush = sheenBrush,
-                    topLeft = Offset(0f, sheenTop),
-                    size = Size(size.width, sheenHeight),
-                )
-            }
-            // Stroke the same shape path used for the sheen clip (drawOutline's brush overload is
-            // unavailable in this Compose version; drawPath + Stroke is the stable equivalent).
-            drawPath(clip, rimBrush, style = Stroke(width = rimWidth))
-        }
-    }

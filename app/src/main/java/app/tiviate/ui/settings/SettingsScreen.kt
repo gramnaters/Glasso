@@ -11,6 +11,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import app.tiviate.ui.glass.nuvioBackdropSource
 import app.tiviate.ui.glass.nuvioCardGlass
+import app.tiviate.ui.theme.ThemeState
 import kotlinx.coroutines.flow.first
 import app.tiviate.data.SyncProgress
 import androidx.compose.material.icons.rounded.Check
@@ -3156,6 +3157,55 @@ private fun AppearanceSection() {
                 )
             }
         }
+        // ---- Morphe glass tuning sliders (six rows) ----
+        // Menu fill opacity: default 30, range 0–100 step 5
+        DropdownValueRow(
+            t("Menu glass opacity"), "${ThemeState.menuGlassOpacity} %", "setting_menu_glass_opacity",
+            options = listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100),
+            selected = ThemeState.menuGlassOpacity,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(menuGlassOpacity = value) } },
+        )
+        // Menu blur: default 24dp, range 4–60 step 2dp
+        DropdownValueRow(
+            t("Menu glass blur"), "${ThemeState.menuGlassBlur} dp", "setting_menu_glass_blur",
+            options = listOf(4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60),
+            selected = ThemeState.menuGlassBlur,
+            optionLabel = { "$it dp" },
+            onSelect = { value -> update { it.copy(menuGlassBlur = value) } },
+        )
+        // Menu dim: default 20%, range 0–80 step 5%
+        DropdownValueRow(
+            t("Menu glass dim"), "${ThemeState.menuGlassDim} %", "setting_menu_glass_dim",
+            options = listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80),
+            selected = ThemeState.menuGlassDim,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(menuGlassDim = value) } },
+        )
+        // Nav glass opacity: default 20, range 0–100 step 1
+        DropdownValueRow(
+            t("Nav glass opacity"), "${ThemeState.navGlassOpacity} %", "setting_nav_glass_opacity",
+            options = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100),
+            selected = ThemeState.navGlassOpacity,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(navGlassOpacity = value) } },
+        )
+        // Nav bar height: default 100%, range 60–160 step 5%
+        DropdownValueRow(
+            t("Nav bar height %"), "${ThemeState.navBarHeightPct} %", "setting_nav_bar_height_pct",
+            options = listOf(60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160),
+            selected = ThemeState.navBarHeightPct,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(navBarHeightPct = value) } },
+        )
+        // Nav bar width: default 100%, range 50–100 step 5%
+        DropdownValueRow(
+            t("Nav bar width %"), "${ThemeState.navBarWidthPct} %", "setting_nav_bar_width_pct",
+            options = listOf(50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100),
+            selected = ThemeState.navBarWidthPct,
+            optionLabel = { "$it %" },
+            onSelect = { value -> update { it.copy(navBarWidthPct = value) } },
+        )
         ValueRow(
             t("App icon"),
             app.tiviate.AppIcons.current(appIconContext).label,

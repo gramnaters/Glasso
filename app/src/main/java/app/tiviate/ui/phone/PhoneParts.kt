@@ -225,6 +225,9 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
     val barHeight by animateDpAsState(if (isCompact) 52.dp else 66.dp, if (animEnabled) barSpring else snap(), label = "navHeight")
     val barOffsetY by animateDpAsState(if (isCompact) 6.dp else 0.dp, if (animEnabled) barSpring else snap(), label = "navOffsetY")
 
+    // Morphe nav button spacing.
+    val navButtonSpacingDp = ThemeState.navButtonSpacingDp.coerceIn(8, 96)
+
     if (isClassic) {
         // Classic: sticky flat edge-to-edge bottom bar with ZERO glass hover/pill behind tabs.
         Column(Modifier.fillMaxWidth().background(Tokens.Surface).testTag("phone_bottom_bar")) {
@@ -266,10 +269,7 @@ fun PhoneBottomBar(selected: PhoneTab, onHome: Boolean = false) {
                             .align(Alignment.CenterStart)
                             .offset(x = bubbleX)
                             .size(width = bubbleWidth, height = bubbleHeight)
-                            .background(
-                                Color.White.copy(alpha = if (morpheBubble) 0.16f else 0.20f),
-                                CircleShape,
-                            )
+                            .background(app.tiviate.ui.glass.MorpheGlass.NavBubble, CircleShape)
                             .then(
                                 if (morpheBubble) {
                                     Modifier.border(

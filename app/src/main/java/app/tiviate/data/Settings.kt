@@ -596,6 +596,23 @@ data class AppSettings(
     val glassEngine: GlassEngine = GlassEngine.MORPHE,
     val navBarMode: String = "ADAPTIVE",
     val navGlassGlow: Boolean = true,
+    // --- Morphe standard glass tuning (exact ranges/defaults from morphe-patches) ---
+    /** Glass menus (bottom sheets/dialogs) frosted over blurred content. */
+    val glassMenusEnabled: Boolean = true,
+    /** Glass menus fill opacity percent, 0 clear … 100 opaque (Morphe default 30, step 5). */
+    val menuGlassOpacity: Int = 30,
+    /** Glass menus backdrop blur in dp, 4 … 60 (Morphe default 24, step 2). */
+    val menuGlassBlur: Int = 24,
+    /** Scrim/dim behind a glass menu, percent 0 … 80 (Morphe default 20, step 5). */
+    val menuGlassDim: Int = 20,
+    /** Navigation capsule tint opacity percent (Morphe default 20; internal scale /50). */
+    val navGlassOpacity: Int = 20,
+    /** Navigation capsule height scale percent (Morphe default 100). */
+    val navBarHeightPct: Int = 100,
+    /** Navigation capsule maximum-width scale percent (Morphe default 100). */
+    val navBarWidthPct: Int = 100,
+    /** Gap between navigation buttons in dp (Morphe default 48). */
+    val navButtonSpacingDp: Int = 48,
     val fontSize: FontSize = FontSize.MEDIUM,
     /** Panel transparency, 0 (solid) to 60 %. */
     val panelTransparency: Int = 0,
@@ -945,6 +962,14 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
             p[GLASS_ENGINE] = next.glassEngine.name
             p[NAV_BAR_MODE] = next.navBarMode
             p[NAV_GLASS_GLOW] = next.navGlassGlow
+            p[GLASS_MENUS_ENABLED] = next.glassMenusEnabled
+            p[MENU_GLASS_OPACITY] = next.menuGlassOpacity
+            p[MENU_GLASS_BLUR] = next.menuGlassBlur
+            p[MENU_GLASS_DIM] = next.menuGlassDim
+            p[NAV_GLASS_OPACITY] = next.navGlassOpacity
+            p[NAV_BAR_HEIGHT_PCT] = next.navBarHeightPct
+            p[NAV_BAR_WIDTH_PCT] = next.navBarWidthPct
+            p[NAV_BUTTON_SPACING] = next.navButtonSpacingDp
             p[FONT_SIZE] = next.fontSize.name
             p[TRANSPARENCY] = next.panelTransparency
             p[CLOCK_SIZE] = next.clockSize.name
@@ -1192,6 +1217,14 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         glassEngine = enumOr(p[GLASS_ENGINE], GlassEngine.MORPHE),
         navBarMode = p[NAV_BAR_MODE] ?: "ADAPTIVE",
         navGlassGlow = p[NAV_GLASS_GLOW] ?: true,
+        glassMenusEnabled = p[GLASS_MENUS_ENABLED] ?: true,
+        menuGlassOpacity = (p[MENU_GLASS_OPACITY] ?: 30).coerceIn(0, 100),
+        menuGlassBlur = (p[MENU_GLASS_BLUR] ?: 24).coerceIn(4, 60),
+        menuGlassDim = (p[MENU_GLASS_DIM] ?: 20).coerceIn(0, 80),
+        navGlassOpacity = (p[NAV_GLASS_OPACITY] ?: 20).coerceIn(0, 100),
+        navBarHeightPct = (p[NAV_BAR_HEIGHT_PCT] ?: 100).coerceIn(60, 120),
+        navBarWidthPct = (p[NAV_BAR_WIDTH_PCT] ?: 100).coerceIn(60, 100),
+        navButtonSpacingDp = (p[NAV_BUTTON_SPACING] ?: 48).coerceIn(0, 96),
         fontSize = enumOr(p[FONT_SIZE], FontSize.MEDIUM),
         panelTransparency = p[TRANSPARENCY] ?: 0,
         clockSize = enumOr(p[CLOCK_SIZE], ClockSize.MEDIUM),
@@ -1511,6 +1544,14 @@ class SettingsStore private constructor(private val store: DataStore<Preferences
         private val GLASS_ENGINE = stringPreferencesKey("glass_engine")
         private val NAV_BAR_MODE = stringPreferencesKey("nav_bar_mode")
         private val NAV_GLASS_GLOW = booleanPreferencesKey("nav_glass_glow")
+        private val GLASS_MENUS_ENABLED = booleanPreferencesKey("glass_menus_enabled")
+        private val MENU_GLASS_OPACITY = intPreferencesKey("menu_glass_opacity")
+        private val MENU_GLASS_BLUR = intPreferencesKey("menu_glass_blur")
+        private val MENU_GLASS_DIM = intPreferencesKey("menu_glass_dim")
+        private val NAV_GLASS_OPACITY = intPreferencesKey("nav_glass_opacity")
+        private val NAV_BAR_HEIGHT_PCT = intPreferencesKey("nav_bar_height_pct")
+        private val NAV_BAR_WIDTH_PCT = intPreferencesKey("nav_bar_width_pct")
+        private val NAV_BUTTON_SPACING = intPreferencesKey("nav_button_spacing_dp")
         private val FONT_SIZE = stringPreferencesKey("font_size")
         private val TRANSPARENCY = intPreferencesKey("panel_transparency")
         private val CLOCK_SIZE = stringPreferencesKey("clock_size")

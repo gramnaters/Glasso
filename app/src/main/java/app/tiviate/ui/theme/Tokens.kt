@@ -35,6 +35,15 @@ object ThemeState {
     var glassStyle by mutableStateOf(GlassStyle.BALANCED)
     /** Which glass recipe renders chrome: Nuvio or the denser Morphe liquid glass. */
     var glassEngine by mutableStateOf(GlassEngine.MORPHE)
+    // Morphe standard-glass tuning (mirrors AppSettings; modifiers read these directly).
+    var glassMenusEnabled by mutableStateOf(true)
+    var menuGlassOpacity by mutableStateOf(30)
+    var menuGlassBlur by mutableStateOf(24)
+    var menuGlassDim by mutableStateOf(20)
+    var navGlassOpacity by mutableStateOf(20)
+    var navBarHeightPct by mutableStateOf(100)
+    var navBarWidthPct by mutableStateOf(100)
+    var navButtonSpacingDp by mutableStateOf(48)
     /** 0 (solid) … 60 % see-through panels. */
     var transparency by mutableStateOf(0)
     var animations by mutableStateOf(true)
@@ -66,6 +75,14 @@ object ThemeState {
         liquidGlassEnabled = s.liquidGlassEnabled
         glassStyle = s.glassStyle
         glassEngine = s.glassEngine
+        glassMenusEnabled = s.glassMenusEnabled
+        menuGlassOpacity = s.menuGlassOpacity
+        menuGlassBlur = s.menuGlassBlur
+        menuGlassDim = s.menuGlassDim
+        navGlassOpacity = s.navGlassOpacity
+        navBarHeightPct = s.navBarHeightPct
+        navBarWidthPct = s.navBarWidthPct
+        navButtonSpacingDp = s.navButtonSpacingDp
         transparency = s.panelTransparency.coerceIn(0, 60)
         animations = s.animations
         logoStyle = s.logoStyle

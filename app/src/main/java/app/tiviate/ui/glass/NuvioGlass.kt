@@ -156,6 +156,10 @@ private class NuvioBackdropSourceNode(
             val previousDensity = drawContext.density
             drawContext.density = nodeDensity
             try {
+                // Morphe GlassBackdrop.beginRecording seeds the node with the opaque app background
+                // BEFORE the captured content: without it, blurred glyphs over transparent pixels stay
+                // mostly legible (and the blur has no opaque base to smear).
+                drawRect(app.tiviate.ui.theme.Tokens.Background)
                 contentScope.drawContent()
             } finally {
                 drawContext.density = previousDensity
